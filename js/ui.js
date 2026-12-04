@@ -15,6 +15,7 @@ class UIManager {
     this.storeModal = document.getElementById('store-modal');
     this.leaderboardModal = document.getElementById('leaderboard-modal');
     this.tournamentModal = document.getElementById('tournament-modal');
+    this.updatesModal = document.getElementById('updates-modal');
     this.currentStoreCategory = 'balls';
     this.currentLeaderboardFilter = 'money';
     this.currentTransferTier = 'all';
@@ -381,6 +382,18 @@ class UIManager {
           }
         }
       }
+      // [U] -> Yenilikler & Güncelleme Notları
+      else if (e.code === 'KeyU' || e.key === 'u' || e.key === 'U') {
+        e.preventDefault();
+        if (this.updatesModal) {
+          if (this.updatesModal.classList.contains('hidden')) {
+            this.renderUpdatesModal();
+            this.updatesModal.classList.remove('hidden');
+          } else {
+            this.updatesModal.classList.add('hidden');
+          }
+        }
+      }
       // [Escape] -> Açık olan tüm modalları kapat
       else if (e.code === 'Escape' || e.key === 'Escape') {
         document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(modal => {
@@ -426,6 +439,29 @@ class UIManager {
         this.renderTournament(this.currentTournamentType);
       });
     });
+
+    // Güncelleme Notları / Yenilikler Modal Aç / Kapat
+    const btnOpenUpdates = document.getElementById('btn-open-updates');
+    const btnCloseUpdates = document.getElementById('btn-close-updates');
+    if (btnOpenUpdates && this.updatesModal) {
+      btnOpenUpdates.addEventListener('click', () => {
+        this.renderUpdatesModal();
+        this.updatesModal.classList.remove('hidden');
+      });
+    }
+    if (btnCloseUpdates && this.updatesModal) {
+      btnCloseUpdates.addEventListener('click', () => {
+        this.updatesModal.classList.add('hidden');
+      });
+    }
+    if (this.updatesModal) {
+      this.updatesModal.addEventListener('click', (e) => {
+        if (e.target === this.updatesModal) {
+          this.updatesModal.classList.add('hidden');
+        }
+      });
+    }
+    this.updateUpdatesBadge();
   }
 
   // OYUNCU BİLGİ KARTINI GÜNCELLE
@@ -1280,6 +1316,134 @@ class UIManager {
         }
       });
     }
+  }
+
+  /**
+   * HTML özel karakterlerini güvenli şekilde kaçırır.
+   */
+  escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /**
+   * Üst bardaki Yenilikler sürüm rozetini günceller.
+   */
+  updateUpdatesBadge() {
+    const badge = document.getElementById('hud-updates-badge');
+    const updates = Array.isArray(window.SITE_UPDATES) ? window.SITE_UPDATES : [];
+    if (badge && updates.length > 0) {
+      badge.innerText = updates[0].version || 'v15';
+    }
+  }
+
+  /**
+   * Site Güncelleme Notları & Değişiklik Geçmişi modalını doldurur.
+   */
+  renderUpdatesModal() {
+    const summaryBar = document.getElementById('updates-summary-bar');
+    const listContainer = document.getElementById('updates-list-container');
+    if (!summaryBar || !listContainer) return;
+
+    const updates = Array.isArray(window.SITE_UPDATES) ? window.SITE_UPDATES : [];
+    if (updates.length === 0) {
+      summaryBar.innerHTML = '';
+      listContainer.innerHTML = '<div class="update-empty-state">Henüz kayıtlı güncelleme yok. Klasördeki <code>siteyi_guncelle_ve_yayinla.cmd</code> dosyasını çalıştırarak ilk detaylı sürüm kaydını oluşturabilirsiniz.</div>';
+      return;
+    }
+
+    const latest = updates[0];
+    summaryBar.innerHTML = `
+      <div class="updates-stat-chip">
+        <span class="chip-label">SON SÜRÜM</span>
+        <span class="chip-val">${this.escapeHtml(latest.version || 'v15')}</span>
+      </div>
+      <div class="updates-stat-chip">
+        <span class="chip-label">SON GÜNCELLEME</span>
+        <span class="chip-val">${this.escapeHtml(latest.date || '-')}</span>
+      </div>
+      <div class="updates-stat-chip">
+        <span class="chip-label">TOPLAM KAYIT</span>
+        <span class="chip-val">${updates.length} Sürüm</span>
+      </div>
+      <a class="updates-github-link" href="https://github.com/facheliontus/futbol/commits/main" target="_blank" rel="noopener noreferrer">
+        🔗 GitHub Geçmişini Aç
+      </a>
+    `;
+
+    listContainer.innerHTML = updates.map((entry, idx) => {
+      const files = Array.isArray(entry.files) ? entry.files : [];
+      const highlights = Array.isArray(entry.highlights) ? entry.highlights : [];
+      const stats = entry.stats || {};
+      const isLatest = idx === 0;
+
+      const highlightsHtml = highlights.length > 0
+        ? `<ul class="update-highlights-list">${highlights.map((h) => `<li>${this.escapeHtml(h)}</li>`).join('')}</ul>`
+        : '';
+
+      const filesHtml = files.length > 0
+        ? `
+          <div class="update-files-section">
+            <div class="update-files-title">📁 Değişen Dosyalar (${files.length})</div>
+            <div class="update-files-grid">
+              ${files.map((f) => {
+                const detailsHtml = Array.isArray(f.details) && f.details.length > 0
+                  ? `<div class="update-file-details">${f.details.map((d) => `<span>• ${this.escapeHtml(d)}</span>`).join('')}</div>`
+                  : '';
+                return `
+                  <div class="update-file-item">
+                    <div class="update-file-top">
+                      <span class="update-file-status">${this.escapeHtml(f.statusLabel || 'Güncellendi')}</span>
+                      <code class="update-file-path">${this.escapeHtml(f.path)}</code>
+                      <span class="update-file-category">${this.escapeHtml(f.category || '')}</span>
+                      <span class="update-file-diff">
+                        <span class="diff-plus">+${Number(f.added || 0)}</span>
+                        <span class="diff-minus">-${Number(f.removed || 0)}</span>
+                      </span>
+                    </div>
+                    ${detailsHtml}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+      const statsLine = (stats.filesChanged > 0)
+        ? `
+          <div class="update-card-stats">
+            <span>📄 ${stats.filesChanged} dosya</span>
+            <span class="diff-plus">+${stats.linesAdded || 0} satır</span>
+            <span class="diff-minus">-${stats.linesRemoved || 0} satır</span>
+          </div>
+        `
+        : '';
+
+      return `
+        <article class="update-card ${isLatest ? 'update-card-latest' : ''}">
+          <div class="update-card-header">
+            <div class="update-card-title-row">
+              <span class="update-version-badge">${this.escapeHtml(entry.version || '')}</span>
+              ${isLatest ? '<span class="update-latest-tag">EN YENİ</span>' : ''}
+              <h3 class="update-card-title">${this.escapeHtml(entry.title || 'Güncelleme')}</h3>
+            </div>
+            <div class="update-card-meta">
+              <span>🕒 ${this.escapeHtml(entry.date || '')}</span>
+              ${entry.commit ? `<a href="${this.escapeHtml(entry.commitUrl || 'https://github.com/facheliontus/futbol/commits/main')}" target="_blank" rel="noopener noreferrer">#${this.escapeHtml(entry.commit)}</a>` : ''}
+            </div>
+          </div>
+          <p class="update-card-summary">${this.escapeHtml(entry.summary || '')}</p>
+          ${statsLine}
+          ${highlightsHtml}
+          ${filesHtml}
+        </article>
+      `;
+    }).join('');
   }
 }
 

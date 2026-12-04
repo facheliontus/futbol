@@ -63,6 +63,7 @@
         <button id="btn-sound-toggle" class="hud-btn" title="Sesi Aç / Kapat">🔊</button>
         <button id="btn-retry-shot" class="hud-btn" title="Pozisyonu Tekrar Dene (R)">🔄 TEKRAR VUR (R)</button>
         <button id="btn-open-online" class="hud-btn online-pulse-btn" title="Arkadaşınla Oyna">🌐 ONLINE OYNA</button>
+        <button id="btn-open-updates" class="hud-btn updates-btn" title="Site Güncelleme Geçmişi ve Eklenenler (U)">📢 YENİLİKLER <span id="hud-updates-badge" class="updates-ver-pill">v15</span></button>
         <button id="btn-new-career" class="hud-btn" title="Yeni Kariyer Başlat">⭐ KARİYER</button>
         <button id="btn-fullscreen" class="hud-btn" title="Tam Ekran (F)">⛶ TAM EKRAN</button>
       </div>
@@ -521,6 +522,30 @@
     </div>
   </div>
 
+  <!-- MODAL 11: SİTE GÜNCELLEME NOTLARI & DETAYLI DEĞİŞİKLİK GEÇMİŞİ -->
+  <div id="updates-modal" class="modal-overlay hidden">
+    <div class="modal-container updates-modal-container">
+      <div class="modal-header-row">
+        <div class="modal-header-info">
+          <div style="display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap;">
+            <h2 class="modal-title" style="text-align: left; margin: 0;">📢 SİTE GÜNCELLEME NOTLARI</h2>
+            <span class="lb-live-badge"><span class="lb-live-dot"></span> OTOMATİK GITHUB + VERCEL</span>
+          </div>
+          <p class="modal-subtitle" style="text-align: left; margin: 0.2rem 0 0 0;">Klasöre eklenen her yeni özellik ve değişiklik burada otomatik olarak detaylı şekilde listelenir.</p>
+        </div>
+        <button id="btn-close-updates" class="modal-close-btn" title="Kapat">✕</button>
+      </div>
+
+      <div id="updates-summary-bar" class="updates-summary-bar">
+        <!-- JavaScript ile dinamik doldurulur -->
+      </div>
+
+      <div id="updates-list-container" class="updates-list-container">
+        <!-- JavaScript ile dinamik doldurulur -->
+      </div>
+    </div>
+  </div>
+
   <!-- Oyun Modülleri -->
   <script src="js/audio.js?v=fc_2026_v14_gk_coop"></script>
   <script src="js/career.js?v=fc_2026_v14_gk_coop"></script>
@@ -529,7 +554,8 @@
   <script src="js/physics.js?v=fc_2026_v14_gk_coop"></script>
   <script src="js/online.js?v=fc_2026_v14_gk_coop"></script>
   <script src="js/game.js?v=fc_2026_v14_gk_coop"></script>
-  <script src="js/ui.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/updates-data.js?v=fc_2026_v15_mx8wosvw"></script>
+  <script src="js/ui.js?v=fc_2026_v15_mx8wosvw"></script>
 
   <!-- Başlatıcı -->
   <script>
