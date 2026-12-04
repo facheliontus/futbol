@@ -1,6 +1,78 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v25",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 17:05:36",
+    "title": "3D stadyum grafikleri gelistirildi (gece gokyuzu kubbesi, 3 noktali projektör ve kontur isiklandirmasi, 2048px golgeler, 1024px anizotropik bicilmis cim dokusu, tribün cati kanopisi) ve tum sut/trivela/vole/kafa/baraj/calim/ag animasyonlari ile kamera takibi 60-144 FPS rAF ve kare hizindan bagimsiz yumusak sonumlemeye gecirilerek akicilik artirildi.",
+    "summary": "4 dosya güncellendi (+498 / -236 satır).",
+    "highlights": [
+      "[Güncellendi] js/game.js (+67/-35) — Eklenen/güncellenen fonksiyon/sınıflar: setCameraFollowBall, updateFollowCamera",
+      "[Güncellendi] js/physics.js (+27/-11) — İçerik düzenlemesi: ballTexture.anisotropy = 4;",
+      "[Güncellendi] js/player.js (+119/-90) — Eklenen/güncellenen fonksiyon/sınıflar: runCharacterAnim",
+      "[Güncellendi] js/stadium.js (+285/-100) — Eklenen/güncellenen fonksiyon/sınıflar: createSkyDome"
+    ],
+    "stats": {
+      "filesChanged": 4,
+      "filesAdded": 0,
+      "filesModified": 4,
+      "filesDeleted": 0,
+      "linesAdded": 498,
+      "linesRemoved": 236
+    },
+    "files": [
+      {
+        "path": "js/game.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 67,
+        "removed": 35,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: setCameraFollowBall, updateFollowCamera"
+        ]
+      },
+      {
+        "path": "js/physics.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 27,
+        "removed": 11,
+        "details": [
+          "İçerik düzenlemesi: ballTexture.anisotropy = 4;"
+        ]
+      },
+      {
+        "path": "js/player.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 119,
+        "removed": 90,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: runCharacterAnim"
+        ]
+      },
+      {
+        "path": "js/stadium.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 285,
+        "removed": 100,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: createSkyDome"
+        ]
+      }
+    ]
+  },
+  {
     "version": "v24",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

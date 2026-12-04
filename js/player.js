@@ -934,6 +934,10 @@ class PlayerModels {
    */
   stopCharacterAnimation(char) {
     if (!char) return;
+    if (char._animRaf) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(char._animRaf);
+      char._animRaf = null;
+    }
     if (char._animInterval) {
       clearInterval(char._animInterval);
       char._animInterval = null;
@@ -967,19 +971,51 @@ class PlayerModels {
   }
 
   /**
-   * Topa vuruş anında çim/darbe tozu efekti oluşturur.
+   * Karakter animasyonunu 60-144 FPS requestAnimationFrame döngüsünde akıcı çalıştırır.
+   */
+  runCharacterAnim(char, durationMs, onFrame, onFinish) {
+    if (!char) {
+      if (onFinish) onFinish();
+      return;
+    }
+    this.stopCharacterAnimation(char);
+    char.isKicking = true;
+    const raf = (typeof requestAnimationFrame === 'function')
+      ? requestAnimationFrame
+      : (fn) => setTimeout(() => fn(performance.now()), 16);
+    const startTime = performance.now();
+
+    const step = (now) => {
+      if (!char.isKicking) return;
+      const t = Math.min(1.02, (now - startTime) / durationMs);
+      onFrame(t);
+      if (t < 1.0) {
+        char._animRaf = raf(step);
+      } else {
+        char._animRaf = null;
+        if (onFinish) onFinish();
+        this.stopCharacterAnimation(char);
+      }
+    };
+    char._animRaf = raf(step);
+  }
+
+  /**
+   * Topa vuruş anında çim/darbe tozu efekti oluşturur (60-144 FPS rAF).
    */
   spawnKickDust(pos) {
     if (!this.scene || !pos) return;
     const count = 8;
     const particles = [];
+    const geo = new THREE.SphereGeometry(0.045, 6, 6);
     for (let i = 0; i < count; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: i % 2 === 0 ? 0x86efac : 0xe2e8f0,
         transparent: true,
-        opacity: 0.75
+        opacity: 0.75,
+        depthWrite: false
       });
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), mat);
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(pos.x, 0.08, pos.z);
       this.scene.add(mesh);
       const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
@@ -991,25 +1027,37 @@ class PlayerModels {
         vz: Math.sin(angle) * speed
       });
     }
-    let life = 0;
-    const dustTimer = setInterval(() => {
-      life += 0.08;
+    const raf = (typeof requestAnimationFrame === 'function')
+      ? requestAnimationFrame
+      : (fn) => setTimeout(() => fn(performance.now()), 16);
+    const startTime = performance.now();
+    let prevTime = startTime;
+    const durationMs = 280;
+
+    const tick = (now) => {
+      const dt = Math.min(0.05, Math.max(0.004, (now - prevTime) / 1000));
+      prevTime = now;
+      const life = Math.min(1, (now - startTime) / durationMs);
+
       particles.forEach((p) => {
-        p.mesh.position.x += p.vx * 0.02;
-        p.mesh.position.y = Math.max(0.03, p.mesh.position.y + p.vy * 0.02);
-        p.mesh.position.z += p.vz * 0.02;
-        p.vy -= 0.14;
+        p.mesh.position.x += p.vx * dt * 1.4;
+        p.mesh.position.y = Math.max(0.03, p.mesh.position.y + p.vy * dt * 1.4);
+        p.mesh.position.z += p.vz * dt * 1.4;
+        p.vy -= 6.5 * dt;
         p.mesh.material.opacity = Math.max(0, 0.75 * (1 - life));
       });
-      if (life >= 1) {
-        clearInterval(dustTimer);
+
+      if (life < 1) {
+        raf(tick);
+      } else {
         particles.forEach((p) => {
           this.scene.remove(p.mesh);
-          p.mesh.geometry.dispose();
           p.mesh.material.dispose();
         });
+        geo.dispose();
       }
-    }, 20);
+    };
+    raf(tick);
   }
 
   // ==========================================================
@@ -1053,13 +1101,9 @@ class PlayerModels {
     const windEnd = hasRunUp ? 0.56 : 0.35;
     const strikeEnd = hasRunUp ? 0.74 : 0.65;
     const leanDir = isRight ? -1 : 1;
+    const durationMs = hasRunUp ? 500 : 320;
 
-    let t = 0;
-    const dtStep = hasRunUp ? 0.045 : 0.068;
-
-    char._animInterval = setInterval(() => {
-      t += dtStep;
-
+    this.runCharacterAnim(char, durationMs, (t) => {
       if (hasRunUp && t < runEnd) {
         // 1. Koşarak Topa Yaklaşma Adımları
         const p = t / runEnd;
@@ -1087,7 +1131,7 @@ class PlayerModels {
           if (kickArm.elbowGroup) kickArm.elbowGroup.rotation.x = -0.75;
         }
       } else if (t < windEnd) {
-        // 2. Destek Ayağı Basma & Kalça/Diz Gerilmesi (Pozitif X = Arkaya Gerilme!)
+        // 2. Destek Ayağı Basma & Kalça/Diz Gerilmesi
         const p = (t - runEnd) / (windEnd - runEnd);
         const ease = Math.sin(p * (Math.PI / 2));
         if (hasRunUp) {
@@ -1102,13 +1146,13 @@ class PlayerModels {
         if (char.torso) char.torso.rotation.y = -leanDir * 0.28 * ease;
 
         if (kickLeg) {
-          kickLeg.rotation.x = 0.95 * ease; // Arkaya gerilme
-          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = 1.25 * ease; // Diz bükülür
+          kickLeg.rotation.x = 0.95 * ease;
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = 1.25 * ease;
           if (kickLeg.ankleGroup) kickLeg.ankleGroup.rotation.x = 0.35 * ease;
         }
         if (plantLeg) {
           plantLeg.rotation.x = -0.22 * ease;
-          if (plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = 0.32 * ease; // Destek dizi ağırlığı taşır
+          if (plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = 0.32 * ease;
         }
         if (oppositeArm) {
           oppositeArm.rotation.x = -0.75 * ease;
@@ -1121,7 +1165,7 @@ class PlayerModels {
           if (kickArm.elbowGroup) kickArm.elbowGroup.rotation.x = -0.5 * ease;
         }
       } else if (t < strikeEnd) {
-        // 3. Patlayıcı Vuruş & Diz Kırbaçlama (Pozitiften Negatif X'e = Öne Savrulma!)
+        // 3. Patlayıcı Vuruş & Diz Kırbaçlama
         const p = (t - windEnd) / (strikeEnd - windEnd);
         if (char.visualGroup) {
           char.visualGroup.position.y = -0.04 * (1 - p);
@@ -1131,7 +1175,7 @@ class PlayerModels {
         if (char.torso) char.torso.rotation.y = leanDir * THREE.MathUtils.lerp(-0.28, 0.32, p);
 
         if (kickLeg) {
-          kickLeg.rotation.x = THREE.MathUtils.lerp(0.95, -1.12, p); // Öne güçlü şut savruluşu!
+          kickLeg.rotation.x = THREE.MathUtils.lerp(0.95, -1.12, p);
           if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = THREE.MathUtils.lerp(1.25, 0.06, p);
           if (kickLeg.ankleGroup) kickLeg.ankleGroup.rotation.x = 0.28;
         }
@@ -1180,16 +1224,13 @@ class PlayerModels {
           kickArm.rotation.x = -0.45 * (1 - p);
           if (kickArm.elbowGroup) kickArm.elbowGroup.rotation.x = -0.65 * (1 - p);
         }
-      } else {
-        clearInterval(char._animInterval);
-        char._animInterval = null;
-        if (onImpactCallback) {
-          try { onImpactCallback(); } catch (err) { console.error("Kick safety callback:", err); }
-          onImpactCallback = null;
-        }
-        this.stopCharacterAnimation(char);
       }
-    }, 20);
+    }, () => {
+      if (onImpactCallback) {
+        try { onImpactCallback(); } catch (err) { console.error("Kick safety callback:", err); }
+        onImpactCallback = null;
+      }
+    });
   }
 
   // ==========================================================
@@ -1245,12 +1286,9 @@ class PlayerModels {
     const windEnd = hasRunUp ? 0.56 : 0.38;
     const strikeEnd = hasRunUp ? 0.76 : 0.68;
     const leanAngle = isRight ? -0.42 : 0.42;
-    let t = 0;
-    const dtStep = hasRunUp ? 0.045 : 0.065;
+    const durationMs = hasRunUp ? 520 : 340;
 
-    char._animInterval = setInterval(() => {
-      t += dtStep;
-
+    this.runCharacterAnim(char, durationMs, (t) => {
       if (hasRunUp && t < runEnd) {
         const p = t / runEnd;
         const stride = Math.sin(p * Math.PI * 3.0);
@@ -1323,31 +1361,24 @@ class PlayerModels {
           balanceArm.rotation.z = (isRight ? -0.65 : 0.65) * (1 - p);
           if (balanceArm.elbowGroup) balanceArm.elbowGroup.rotation.x = -0.5 * (1 - p);
         }
-      } else {
-        clearInterval(char._animInterval);
-        char._animInterval = null;
-        if (onImpactCallback) {
-          try { onImpactCallback(); } catch (err) { console.error("Trivela safety callback:", err); }
-          onImpactCallback = null;
-        }
-        this.stopCharacterAnimation(char);
       }
-    }, 20);
+    }, () => {
+      if (onImpactCallback) {
+        try { onImpactCallback(); } catch (err) { console.error("Trivela safety callback:", err); }
+        onImpactCallback = null;
+      }
+    });
   }
 
-  // AKROBATİK VOLE ANİMASYONU (Havada Makas Vuruşu)
+  // AKROBATİK VOLE ANİMASYONU (Havada Makas Vuruşu - 60-144 FPS)
   triggerVolleyAnimation(onImpactCallback, targetChar = null) {
     const char = targetChar || this.kicker;
     if (!char) {
       if (typeof onImpactCallback === 'function') onImpactCallback();
       return;
     }
-    this.stopCharacterAnimation(char);
-    char.isKicking = true;
 
-    let t = 0;
-    char._animInterval = setInterval(() => {
-      t += 0.068;
+    this.runCharacterAnim(char, 340, (t) => {
       if (t < 0.38) {
         const p = t / 0.38;
         const ease = Math.sin(p * (Math.PI / 2));
@@ -1373,39 +1404,32 @@ class PlayerModels {
           try { onImpactCallback(); } catch (e) {}
           onImpactCallback = null;
         }
-      } else if (t < 1.02) {
-        const p = (t - 0.72) / 0.30;
+      } else if (t < 1.0) {
+        const p = (t - 0.72) / 0.28;
         char.group.position.y = 0.11 + 0.62 * (1 - p);
         if (char.visualGroup) char.visualGroup.rotation.z = -0.5 * (1 - p);
         if (char.rightLegGroup) char.rightLegGroup.rotation.x = -1.25 * (1 - p);
         if (char.leftLegGroup && char.leftLegGroup.kneeGroup) char.leftLegGroup.kneeGroup.rotation.x = 0.8 * (1 - p);
         if (char.leftArmGroup) char.leftArmGroup.rotation.z = -0.85 * (1 - p);
         if (char.rightArmGroup) char.rightArmGroup.rotation.z = 0.55 * (1 - p);
-      } else {
-        clearInterval(char._animInterval);
-        char._animInterval = null;
-        if (onImpactCallback) {
-          try { onImpactCallback(); } catch (e) {}
-          onImpactCallback = null;
-        }
-        this.stopCharacterAnimation(char);
       }
-    }, 20);
+    }, () => {
+      if (onImpactCallback) {
+        try { onImpactCallback(); } catch (e) {}
+        onImpactCallback = null;
+      }
+    });
   }
 
-  // YÜKSELEN KAFA VURUŞU ANİMASYONU
+  // YÜKSELEN KAFA VURUŞU ANİMASYONU (60-144 FPS)
   triggerHeaderAnimation(onImpactCallback, targetChar = null) {
     const char = targetChar || this.kicker;
     if (!char) {
       if (typeof onImpactCallback === 'function') onImpactCallback();
       return;
     }
-    this.stopCharacterAnimation(char);
-    char.isKicking = true;
 
-    let t = 0;
-    char._animInterval = setInterval(() => {
-      t += 0.072;
+    this.runCharacterAnim(char, 320, (t) => {
       if (t < 0.45) {
         const p = t / 0.45;
         char.group.position.y = 0.11 + Math.sin(p * (Math.PI / 2)) * 0.78;
@@ -1423,8 +1447,8 @@ class PlayerModels {
           try { onImpactCallback(); } catch (e) {}
           onImpactCallback = null;
         }
-      } else if (t < 1.02) {
-        const p = (t - 0.72) / 0.30;
+      } else if (t < 1.0) {
+        const p = (t - 0.72) / 0.28;
         char.group.position.y = 0.11 + 0.78 * (1 - p);
         if (char.torso) char.torso.rotation.x = 0.32 * (1 - p);
         if (char.head) char.head.rotation.x = 0.48 * (1 - p);
@@ -1432,16 +1456,13 @@ class PlayerModels {
         if (char.rightLegGroup && char.rightLegGroup.kneeGroup) char.rightLegGroup.kneeGroup.rotation.x = 0.45 * (1 - p);
         if (char.leftArmGroup) char.leftArmGroup.rotation.z = -0.75 * (1 - p);
         if (char.rightArmGroup) char.rightArmGroup.rotation.z = 0.75 * (1 - p);
-      } else {
-        clearInterval(char._animInterval);
-        char._animInterval = null;
-        if (onImpactCallback) {
-          try { onImpactCallback(); } catch (e) {}
-          onImpactCallback = null;
-        }
-        this.stopCharacterAnimation(char);
       }
-    }, 20);
+    }, () => {
+      if (onImpactCallback) {
+        try { onImpactCallback(); } catch (e) {}
+        onImpactCallback = null;
+      }
+    });
   }
 
   // ==========================================================
@@ -1510,20 +1531,28 @@ class PlayerModels {
     }
   }
 
-  // BARAJIN ZIPLAMA ANİMASYONU
+  // BARAJIN ZIPLAMA ANİMASYONU (60-144 FPS rAF)
   triggerWallJump() {
-    let t = 0;
-    const interval = setInterval(() => {
-      t += 0.08;
+    if (!this.wall || this.wall.length === 0) return;
+    const raf = (typeof requestAnimationFrame === 'function')
+      ? requestAnimationFrame
+      : (fn) => setTimeout(() => fn(performance.now()), 16);
+    const startTime = performance.now();
+    const durationMs = 380;
+
+    const tick = (now) => {
+      const t = Math.min(1, (now - startTime) / durationMs);
       const jumpY = Math.sin(t * Math.PI) * 0.72;
       this.wall.forEach(def => {
         def.group.position.y = Math.max(0, jumpY);
       });
-      if (t >= 1) {
-        clearInterval(interval);
+      if (t < 1) {
+        raf(tick);
+      } else {
         this.wall.forEach(def => { def.group.position.y = 0; });
       }
-    }, 25);
+    };
+    raf(tick);
   }
 
   // ==========================================================

@@ -244,35 +244,42 @@ class BallPhysics {
     const ballTexture = new THREE.CanvasTexture(canvas);
     ballTexture.wrapS = THREE.RepeatWrapping;
     ballTexture.wrapT = THREE.ClampToEdgeWrapping;
+    ballTexture.anisotropy = 4;
+    if (typeof THREE.sRGBEncoding !== 'undefined') ballTexture.encoding = THREE.sRGBEncoding;
     return ballTexture;
   }
 
   initParticles() {
-    // Normal Trail parçacıkları havuzu
+    // Normal Trail parçacıkları havuzu (Paylaşımlı Geometry & Görünmezken Render Atlanır)
+    const tGeo = new THREE.SphereGeometry(this.radius * 0.42, 8, 8);
     for (let i = 0; i < 20; i++) {
-      const tGeo = new THREE.SphereGeometry(this.radius * 0.4, 8, 8);
       const tMat = new THREE.MeshBasicMaterial({
         color: 0x00f2fe,
         transparent: true,
-        opacity: 0
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
       });
       const tMesh = new THREE.Mesh(tGeo, tMat);
+      tMesh.visible = false;
       this.scene.add(tMesh);
       this.trailMeshes.push(tMesh);
     }
 
     // Trivela Kasırga Burgusu (Spiral Vortex Trail) Parçacıkları
     this.vortexMeshes = [];
+    const vGeo = new THREE.RingGeometry(0.06, 0.24, 12);
     for (let i = 0; i < 24; i++) {
-      const vGeo = new THREE.RingGeometry(0.06, 0.24, 12);
       const vMat = new THREE.MeshBasicMaterial({
         color: (i % 2 === 0) ? 0xffd700 : 0x00f2fe,
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0,
-        depthWrite: false
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
       });
       const vMesh = new THREE.Mesh(vGeo, vMat);
+      vMesh.visible = false;
       this.scene.add(vMesh);
       this.vortexMeshes.push(vMesh);
     }
@@ -301,8 +308,8 @@ class BallPhysics {
     this.shadow.scale.set(1, 1, 1);
 
     this.trail = [];
-    this.trailMeshes.forEach(m => m.material.opacity = 0);
-    if (this.vortexMeshes) this.vortexMeshes.forEach(m => m.material.opacity = 0);
+    this.trailMeshes.forEach(m => { m.material.opacity = 0; m.visible = false; });
+    if (this.vortexMeshes) this.vortexMeshes.forEach(m => { m.material.opacity = 0; m.visible = false; });
   }
 
   // TOPU YUMUŞATARAK STOP ETME (First Touch / Top Tutma)
@@ -315,7 +322,8 @@ class BallPhysics {
     if (this.mesh) this.mesh.position.copy(this.position);
     if (this.shadow) this.shadow.position.set(this.position.x, 0.015, this.position.z);
     this.trail = [];
-    this.trailMeshes.forEach(m => m.material.opacity = 0);
+    this.trailMeshes.forEach(m => { m.material.opacity = 0; m.visible = false; });
+    if (this.vortexMeshes) this.vortexMeshes.forEach(m => { m.material.opacity = 0; m.visible = false; });
   }
 
   // PAS / ORTA ATEŞLEME (Co-op 2 Kişilik Eşli Hücum İçin)
@@ -740,19 +748,25 @@ class BallPhysics {
     for (let idx = 0; idx < this.trailMeshes.length; idx++) {
       const m = this.trailMeshes[idx];
       if (idx < activeCount) {
+        const op = Math.max(0, 0.58 - (idx / this.trailMeshes.length) * 0.58);
+        m.visible = op > 0.01;
         m.position.copy(this._trailPool[idx]);
-        m.material.opacity = Math.max(0, 0.6 - (idx / this.trailMeshes.length) * 0.6);
+        m.material.opacity = op;
         const scale = 1 - (idx / this.trailMeshes.length) * 0.6;
         m.scale.set(scale, scale, scale);
       } else {
         m.material.opacity = 0;
+        m.visible = false;
       }
     }
 
     if (this.isTrivela) {
       this.updateTrivelaVortex();
     } else if (this.vortexMeshes) {
-      this.vortexMeshes.forEach(m => m.material.opacity = 0);
+      for (let i = 0; i < this.vortexMeshes.length; i++) {
+        this.vortexMeshes[i].material.opacity = 0;
+        this.vortexMeshes[i].visible = false;
+      }
     }
   }
 
@@ -774,7 +788,9 @@ class BallPhysics {
       );
       mesh.rotation.z = angle;
       mesh.rotation.x = Math.PI / 2;
-      mesh.material.opacity = Math.max(0, (1 - offsetT) * 0.75);
+      const op = Math.max(0, (1 - offsetT) * 0.72);
+      mesh.visible = op > 0.01;
+      mesh.material.opacity = op;
       const s = 1.0 - offsetT * 0.45;
       mesh.scale.set(s, s, s);
     });

@@ -92,24 +92,29 @@ class Game {
   }
 
   initThree() {
-    // 1. Sahne
+    // 1. Sahne (Gece stadyumu gökyüzü kubbesi ile derinlikli atmosfer)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0a1424);
-    this.scene.fog = new THREE.FogExp2(0x0a1424, 0.012);
+    this.scene.background = new THREE.Color(0x071020);
+    this.scene.fog = new THREE.FogExp2(0x0c1a30, 0.0092);
 
-    // 2. Kamera
-    this.camera = new THREE.PerspectiveCamera(55, this.width / this.height, 0.1, 200);
+    // 2. Kamera & Kare-içi GC'siz Önbellek Vektörleri
+    this.camera = new THREE.PerspectiveCamera(55, this.width / this.height, 0.1, 220);
+    this._camTargetVec = new THREE.Vector3();
+    this._camLookVec = new THREE.Vector3();
     this.setCameraBehindBall();
 
-    // 3. Renderer (Mac/Retina ekranlarda donmayı önleyen optimize 1.25 DPR)
+    // 3. Renderer (Canlı sRGB Renk Çıkışı + Keskin DPR)
     this.renderer = new THREE.WebGLRenderer({ antialias: !this.isMobileDevice, powerPreference: 'high-performance' });
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.1 : 1.25));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.2 : 1.5));
     // Mobil GPU'larda gölge haritası pahalıdır; topun zemin gölgesi açık kalır.
     this.renderer.shadowMap.enabled = !this.isMobileDevice;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.15;
+    if (typeof THREE.sRGBEncoding !== 'undefined') {
+      this.renderer.outputEncoding = THREE.sRGBEncoding;
+    }
     this.container.appendChild(this.renderer.domElement);
 
     // 4. Modülleri Başlat
@@ -240,24 +245,32 @@ class Game {
     if (this.gkReticleGroup) this.gkReticleGroup.visible = true;
   }
 
-  setCameraFollowBall() {
+  setCameraFollowBall(dt = 1 / 60) {
     if (!this.ball) return;
     const bPos = this.ball.position;
+    const safeDt = Math.min(dt || (1 / 60), 0.05);
+    const targetVec = this._camTargetVec || (this._camTargetVec = new THREE.Vector3());
 
     if (this.cameraMode === 'broadcast') {
-      this.camera.position.lerp(new THREE.Vector3(bPos.x * 0.5 + 9.5, 7.2, bPos.z * 0.6 + 6.0), 0.08);
+      const a = 1 - Math.exp(-5.0 * safeDt);
+      targetVec.set(bPos.x * 0.5 + 9.5, 7.2, bPos.z * 0.6 + 6.0);
+      this.camera.position.lerp(targetVec, a);
       this.camera.lookAt(bPos.x, Math.max(1.0, bPos.y), bPos.z * 0.3);
     } else if (this.cameraMode === 'trivela_cam') {
-      // Trivela kavisini alttan sinematik takip
       const sideOffset = (this.currentFoot === 'R') ? -1.2 : 1.2;
-      this.camera.position.lerp(new THREE.Vector3(bPos.x * 0.7 + sideOffset, Math.max(0.65, bPos.y * 0.5 + 0.4), bPos.z + 4.2), 0.12);
+      const a = 1 - Math.exp(-7.5 * safeDt);
+      targetVec.set(bPos.x * 0.7 + sideOffset, Math.max(0.65, bPos.y * 0.5 + 0.4), bPos.z + 4.2);
+      this.camera.position.lerp(targetVec, a);
       this.camera.lookAt(bPos.x, Math.max(1.2, bPos.y), 0);
     } else if (this.cameraMode === 'action') {
-      this.camera.position.lerp(new THREE.Vector3(bPos.x * 0.4, Math.max(1.2, bPos.y + 0.8), bPos.z + 3.2), 0.12);
+      const a = 1 - Math.exp(-7.5 * safeDt);
+      targetVec.set(bPos.x * 0.4, Math.max(1.2, bPos.y + 0.8), bPos.z + 3.2);
+      this.camera.position.lerp(targetVec, a);
       this.camera.lookAt(bPos.x, Math.max(1.0, bPos.y), 0);
     } else {
-      // Omuz üstü takip
-      this.camera.position.lerp(new THREE.Vector3(bPos.x * 0.4, bPos.y + 2.4, bPos.z + 4.6), 0.1);
+      const a = 1 - Math.exp(-6.2 * safeDt);
+      targetVec.set(bPos.x * 0.4, bPos.y + 2.4, bPos.z + 4.6);
+      this.camera.position.lerp(targetVec, a);
       this.camera.lookAt(bPos.x, Math.max(1.0, bPos.y), 0);
     }
   }
@@ -1195,10 +1208,12 @@ class Game {
     }
   }
 
-  // OYUNCUYU TAKİP EDEN SERBEST 360 KAMERA (Fare ile Orbit)
-  updateFollowCamera(dt) {
+  // OYUNCUYU TAKİP EDEN SERBEST 360 KAMERA (Kare Hızından Bağımsız Akıcı Sönümleme)
+  updateFollowCamera(dt = 1 / 60) {
     if (!this.playerModels || !this.playerModels.kicker) return;
     const pPos = this.playerModels.kicker.group.position;
+    const safeDt = Math.min(dt || (1 / 60), 0.05);
+    const alpha = 1 - Math.exp(-9.5 * safeDt);
 
     const dist = this.cameraDistance || 6.8;
     const yaw = this.cameraYaw || 0;
@@ -1209,17 +1224,21 @@ class Game {
     const camX = pPos.x + Math.sin(yaw) * horizontalDist;
     const camZ = pPos.z + Math.cos(yaw) * horizontalDist;
 
-    this.camera.position.lerp(new THREE.Vector3(camX, Math.max(1.2, camY), camZ), 0.14);
+    const targetVec = this._camTargetVec || (this._camTargetVec = new THREE.Vector3());
+    const lookVec = this._camLookVec || (this._camLookVec = new THREE.Vector3());
 
-    const lookTarget = new THREE.Vector3(
+    targetVec.set(camX, Math.max(1.2, camY), camZ);
+    this.camera.position.lerp(targetVec, alpha);
+
+    lookVec.set(
       pPos.x - Math.sin(yaw) * 1.5,
       pPos.y + 1.25,
       pPos.z - Math.cos(yaw) * 1.5
     );
-    this.camera.lookAt(lookTarget);
+    this.camera.lookAt(lookVec);
   }
 
-  // ÇALIM ATMA / MAKAS / VÜCUT ÇALIMI (E / V Tuşu)
+  // ÇALIM ATMA / MAKAS / VÜCUT ÇALIMI (60-144 FPS rAF)
   executeSkillMove() {
     if (this.isSkillMoving || this.skillMoveCooldown) return;
     if (!this.playerModels || !this.playerModels.kicker) return;
@@ -1237,12 +1256,23 @@ class Game {
     const rightX = Math.cos(pGroup.rotation.y);
     const rightZ = -Math.sin(pGroup.rotation.y);
 
-    let step = 0;
-    const skillInterval = setInterval(() => {
-      step++;
+    const raf = (typeof requestAnimationFrame === 'function')
+      ? requestAnimationFrame
+      : (fn) => setTimeout(() => fn(performance.now()), 16);
+    const startTime = performance.now();
+    let prevTime = startTime;
+    const durationMs = 320;
+
+    const tick = (now) => {
+      const dt = Math.min(0.05, Math.max(0.004, (now - prevTime) / 1000));
+      prevTime = now;
+      const p = Math.min(1, (now - startTime) / durationMs);
+      const step = p * 8.0;
+
       const sideOffset = Math.sin(step * 0.8) * 0.22;
-      pGroup.position.x += (forwardX * 0.42 + rightX * sideOffset);
-      pGroup.position.z += (forwardZ * 0.42 + rightZ * sideOffset);
+      const moveScale = dt / 0.04;
+      pGroup.position.x += (forwardX * 0.42 + rightX * sideOffset) * moveScale;
+      pGroup.position.z += (forwardZ * 0.42 + rightZ * sideOffset) * moveScale;
 
       if (kicker.bodyGroup) {
         kicker.bodyGroup.rotation.z = Math.sin(step * 0.8) * 0.28;
@@ -1259,12 +1289,12 @@ class Game {
         this.ball.shadow.position.set(this.ball.position.x, 0.015, this.ball.position.z);
       }
 
-      if (step >= 8) {
-        clearInterval(skillInterval);
+      if (p < 1) {
+        raf(tick);
+      } else {
         this.isSkillMoving = false;
         if (kicker.bodyGroup) kicker.bodyGroup.rotation.z = 0;
 
-        // Yakındaki AI defansları sersemlet (stun)
         if (this.playerModels && this.playerModels.defenders) {
           this.playerModels.defenders.forEach(def => {
             const dist = pGroup.position.distanceTo(def.group.position);
@@ -1276,7 +1306,8 @@ class Game {
           });
         }
       }
-    }, 40);
+    };
+    raf(tick);
 
     setTimeout(() => {
       this.skillMoveCooldown = false;
@@ -2689,7 +2720,7 @@ class Game {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height);
     this.isMobileDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.1 : 1.25));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.2 : 1.5));
     this.renderer.shadowMap.enabled = !this.isMobileDevice;
   }
 
@@ -2698,7 +2729,7 @@ class Game {
     if (controls) controls.classList.toggle('is-visible', this.isCoopMatch);
   }
 
-  // ANA RENDER DÖNGÜSÜ (60-120 FPS)
+  // ANA RENDER DÖNGÜSÜ (60-144 FPS)
   animate() {
     requestAnimationFrame(() => this.animate());
 
@@ -2707,7 +2738,7 @@ class Game {
     this.lastTime = now;
 
     // Ani fps düşüşlerinde patlamayı önlemek için dt'yi sınırla
-    dt = Math.min(dt, 0.1) * this.timeScale;
+    dt = Math.min(dt, 0.05) * this.timeScale;
 
     // Gamepad (HTML5 Gamepad API) kontrollerini tara
     if (this.pollGamepad) {
@@ -2736,7 +2767,7 @@ class Game {
 
       // Şut atıldıktan sonra topu takip et (Forvet açısı)
       if (!this.isHumanGoalkeeper()) {
-        this.setCameraFollowBall();
+        this.setCameraFollowBall(dt);
       }
     } else {
       if (this.isCoopMatch && !this.isHumanGoalkeeper()) {
@@ -2747,7 +2778,8 @@ class Game {
     // Kaleci modunda dinamik yayın kamerası: Kalecinin yana hareketini yumuşakça takip eder
     if (this.isHumanGoalkeeper()) {
       const targetCamX = (this.gkMouseX || 0) * 0.12;
-      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, 0.08);
+      const gkAlpha = 1 - Math.exp(-5.5 * Math.min(dt, 0.05));
+      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, gkAlpha);
       this.camera.position.y = 2.1;
       this.camera.position.z = -2.3;
       this.camera.lookAt((this.gkMouseX || 0) * 0.06, 1.3, 14);
