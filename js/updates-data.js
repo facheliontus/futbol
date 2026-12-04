@@ -1,6 +1,91 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v22",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 15:34:10",
+    "title": "2v2 ve tum online ekranlarda gercek kariyer isimlerinin gosterilmesi saglandi",
+    "summary": "5 dosya güncellendi (+100 / -40 satır).",
+    "highlights": [
+      "[Güncellendi] index.html (+1/-1) — Eklenen/güncellenen arayüz öğeleri: #input-online-player-name",
+      "[Güncellendi] js/game.js (+15/-7) — İçerik düzenlemesi: const om = window.onlineManager;",
+      "[Güncellendi] js/online.js (+35/-13) — Eklenen/güncellenen fonksiyon/sınıflar: resolveLocalDisplayName",
+      "[Güncellendi] js/player.js (+36/-17) — Eklenen/güncellenen fonksiyon/sınıflar: updateTeammateLabel",
+      "[Güncellendi] js/ui.js (+13/-2) — İçerik düzenlemesi: const onlineInput = document.getElementById('input-online-player-name');"
+    ],
+    "stats": {
+      "filesChanged": 5,
+      "filesAdded": 0,
+      "filesModified": 5,
+      "filesDeleted": 0,
+      "linesAdded": 100,
+      "linesRemoved": 40
+    },
+    "files": [
+      {
+        "path": "index.html",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Arayüz (HTML)",
+        "added": 1,
+        "removed": 1,
+        "details": [
+          "Eklenen/güncellenen arayüz öğeleri: #input-online-player-name"
+        ]
+      },
+      {
+        "path": "js/game.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 15,
+        "removed": 7,
+        "details": [
+          "İçerik düzenlemesi: const om = window.onlineManager;"
+        ]
+      },
+      {
+        "path": "js/online.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 35,
+        "removed": 13,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: resolveLocalDisplayName"
+        ]
+      },
+      {
+        "path": "js/player.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 36,
+        "removed": 17,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: updateTeammateLabel"
+        ]
+      },
+      {
+        "path": "js/ui.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 13,
+        "removed": 2,
+        "details": [
+          "İçerik düzenlemesi: const onlineInput = document.getElementById('input-online-player-name');"
+        ]
+      }
+    ]
+  },
+  {
     "version": "v21",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

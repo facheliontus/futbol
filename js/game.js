@@ -570,23 +570,31 @@ class Game {
       kit: (this.career && this.career.player) ? this.career.player.equippedKit : 'kit_club'
     };
 
+    const om = window.onlineManager;
+    const myName = (this.career && this.career.player && this.career.player.name)
+      || (om && om.localPlayerName)
+      || 'SEN';
+    const remoteRaw = om && om.remotePlayerName;
+    const isGenericRemote = !remoteRaw || ['Oyuncu 2', 'Ev Sahibi', 'Misafir', 'Misafir Oyuncu', 'Yıldız Golcü'].includes(remoteRaw);
+    const partnerName = isGenericRemote ? 'ARKADAŞIN' : remoteRaw;
+
     if (myRole === 'passer') {
       // Pasör sensin: kicker senin karakterin (passerPos), teammate arkadaşın (shooterPos)
-      this.playerModels.createKicker(passerPos, myColor, this.career.player.jerseyNumber || 10, this.career.player.name || 'PASÖR', this.currentFoot, cosmetics);
-      this.playerModels.createTeammate(shooterPos, myColor, 9, 'ARKADAŞIN (FORVET)');
+      this.playerModels.createKicker(passerPos, myColor, this.career.player.jerseyNumber || 10, myName, this.currentFoot, cosmetics);
+      this.playerModels.createTeammate(shooterPos, myColor, 9, `${partnerName} (FORVET)`);
       this.ball.reset(new THREE.Vector3(passerPos.x, this.ball.radius, passerPos.z));
       this.hasBallPossession = true;
       this.showGoalBanner(scen.isFreeKick
-        ? "🎯 FRİKİK! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE] KULLAN!"
-        : "⚽ TOP SENDE! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE]!"
+        ? `🎯 FRİKİK (${myName})! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE] KULLAN!`
+        : `⚽ TOP SENDE (${myName})! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE]!`
       );
     } else {
       // Şutör sensin: kicker senin karakterin (shooterPos), teammate pasör arkadaşın (passerPos)
-      this.playerModels.createKicker(shooterPos, myColor, this.career.player.jerseyNumber || 9, this.career.player.name || 'GOLCÜ', this.currentFoot, cosmetics);
-      this.playerModels.createTeammate(passerPos, myColor, 10, 'ARKADAŞIN (PASÖR)');
+      this.playerModels.createKicker(shooterPos, myColor, this.career.player.jerseyNumber || 9, myName, this.currentFoot, cosmetics);
+      this.playerModels.createTeammate(passerPos, myColor, 10, `${partnerName} (PASÖR)`);
       this.ball.reset(new THREE.Vector3(passerPos.x, this.ball.radius, passerPos.z));
       this.hasBallPossession = false;
-      this.showGoalBanner("🏃 ARKADAŞIN PAS HAZIRLIYOR! WASD İLE CEZA SAHASINDA BOŞA KAÇ!");
+      this.showGoalBanner(`🏃 ${partnerName.toUpperCase()} PAS HAZIRLIYOR! WASD İLE CEZA SAHASINDA BOŞA KAÇ!`);
     }
 
     // Rakip AI Defans Oyuncuları (Frikikse 9.15m geride bekler, üstüne gelmez!)

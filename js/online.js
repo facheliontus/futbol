@@ -261,6 +261,15 @@ class OnlineManager {
     this.peerReady = false;
   }
 
+  resolveLocalDisplayName(inputName, fallbackLabel = 'Oyuncu 1') {
+    const p = window.careerManager && window.careerManager.player;
+    const careerName = p && p.name ? String(p.name).trim() : '';
+    const raw = String(inputName || '').trim();
+    const isGeneric = !raw || ['Yıldız Golcü', 'Ev Sahibi', 'Misafir', 'Oyuncu 1', 'Oyuncu 2'].includes(raw);
+    if (isGeneric && careerName) return careerName;
+    return raw || careerName || fallbackLabel;
+  }
+
   // ==========================================================
   // 1. ODA OLUŞTUR (HOST)
   // ==========================================================
@@ -270,8 +279,7 @@ class OnlineManager {
     }
     this.cleanup();
 
-    const p = window.careerManager && window.careerManager.player;
-    this.localPlayerName = playerName || (p ? p.name : 'Ev Sahibi');
+    this.localPlayerName = this.resolveLocalDisplayName(playerName, 'Ev Sahibi');
     this.roomCode = this.generateRoomCode();
     this.isHost = true;
 
@@ -466,8 +474,7 @@ class OnlineManager {
 
     this.cleanup();
 
-    const p = window.careerManager && window.careerManager.player;
-    this.localPlayerName = playerName || (p ? p.name : 'Misafir');
+    this.localPlayerName = this.resolveLocalDisplayName(playerName, 'Misafir');
     this.roomCode = rawCode;
     this.isHost = false;
 
@@ -818,8 +825,13 @@ class OnlineManager {
     }
 
     switch (data.type) {
-      case 'handshake':
-        this.remotePlayerName = data.name || this.remotePlayerName;
+      case 'handshake': {
+        const incomingName = (data.careerProfile && data.careerProfile.name && (!data.name || ['Yıldız Golcü', 'Ev Sahibi', 'Misafir', 'Oyuncu 1', 'Oyuncu 2'].includes(data.name)))
+          ? data.careerProfile.name
+          : (data.name || (data.careerProfile && data.careerProfile.name));
+        if (incomingName) {
+          this.remotePlayerName = incomingName;
+        }
         if (!this.isHost && data.gameMode && ONLINE_MODES[data.gameMode]) {
           const modeChanged = (this.gameMode !== data.gameMode);
           this.gameMode = data.gameMode;
@@ -830,19 +842,27 @@ class OnlineManager {
           }
         }
         if (this.isOnlineMatch) {
-          if (this.gameMode === 'coop') this.updateCoopScoreDisplay();
-          else this.updateOnlineScoreDisplay();
+          if (this.gameMode === 'coop') {
+            this.updateCoopScoreDisplay();
+            if (this.game && this.game.playerModels && this.game.playerModels.updateTeammateLabel) {
+              const roleTag = (this.game.coopRole === 'passer') ? 'FORVET' : 'PASÖR';
+              this.game.playerModels.updateTeammateLabel(`${this.remotePlayerName} (${roleTag})`);
+            }
+          } else {
+            this.updateOnlineScoreDisplay();
+          }
           if (this.gameMode === 'freekick') this.updateFreekickTrackerUI();
         }
         if (window.careerManager) {
           const peerProfile = data.careerProfile
-            ? { ...data.careerProfile, name: data.name || data.careerProfile.name }
-            : (data.name ? { id: data.senderId, name: data.name, club: 'Online Rakip', ovr: 76, money: 45000 } : null);
+            ? { ...data.careerProfile, name: this.remotePlayerName || data.careerProfile.name }
+            : (this.remotePlayerName ? { id: data.senderId, name: this.remotePlayerName, club: 'Online Rakip', ovr: 76, money: 45000 } : null);
           if (peerProfile) {
             window.careerManager.addOrUpdateOnlinePeer(peerProfile);
           }
         }
         break;
+      }
 
       case 'switch_mode':
         this.switchGameMode(data.mode, false);
@@ -1437,9 +1457,11 @@ class OnlineManager {
     const awayTeamEl = document.getElementById('hud-team-away');
     const scoreEl = document.getElementById('hud-score-display');
 
-    if (homeTeamEl) homeTeamEl.innerText = "TAKIM";
-    if (awayTeamEl) awayTeamEl.innerText = "GOL";
-    if (scoreEl) scoreEl.innerText = `${this.coopScore.goals} / ${this.coopScore.attempts}`;
+    const localLabel = (this.localPlayerName || 'SEN').toUpperCase();
+    const remoteLabel = (this.remotePlayerName || 'ARKADAŞIN').toUpperCase();
+    if (homeTeamEl) homeTeamEl.innerText = this.isHost ? localLabel : remoteLabel;
+    if (awayTeamEl) awayTeamEl.innerText = this.isHost ? remoteLabel : localLabel;
+    if (scoreEl) scoreEl.innerText = `🤝 ${this.coopScore.goals}/${this.coopScore.attempts}`;
   }
 
   // OYUN BİTTİ EKRANLARI

@@ -70,6 +70,10 @@ class UIManager {
         this.setupModal.classList.add('hidden');
 
         if (window.gameSound) window.gameSound.playWhistle(true);
+        const onlineInput = document.getElementById('input-online-player-name');
+        if (onlineInput && this.career && this.career.player) {
+          onlineInput.value = this.career.player.name || '';
+        }
         this.updatePlayerHUD();
         this.startNextMatch();
       });
@@ -109,6 +113,10 @@ class UIManager {
     const btnNewCareer = document.getElementById('btn-new-career');
     if (btnNewCareer) {
       btnNewCareer.addEventListener('click', () => {
+        const nameInput = document.getElementById('input-player-name');
+        if (nameInput && this.career && this.career.player && this.career.player.name) {
+          nameInput.value = this.career.player.name;
+        }
         this.setupModal.classList.remove('hidden');
       });
     }
@@ -122,8 +130,11 @@ class UIManager {
       btnOpenOnline.addEventListener('click', () => {
         onlineModal.classList.remove('hidden');
         const pNameInput = document.getElementById('input-online-player-name');
-        if (pNameInput && this.career && this.career.player && (!pNameInput.value.trim() || pNameInput.value.trim() === 'Yıldız Golcü')) {
-          pNameInput.value = this.career.player.name || 'Yıldız Golcü';
+        if (pNameInput && this.career && this.career.player && this.career.player.name) {
+          const cur = pNameInput.value.trim();
+          if (!cur || cur === 'Yıldız Golcü' || cur === 'Ev Sahibi' || cur === 'Misafir') {
+            pNameInput.value = this.career.player.name;
+          }
         }
       });
     }

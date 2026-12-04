@@ -772,24 +772,8 @@ class PlayerModels {
     visualGroup.add(rightArmGroup);
 
     // Baş Üstünde Oyuncu İsim Etiketi
-    const labelCanvas = document.createElement('canvas');
-    labelCanvas.width = 256;
-    labelCanvas.height = 64;
-    const lctx = labelCanvas.getContext('2d');
-    lctx.fillStyle = 'rgba(0, 242, 254, 0.85)';
-    if (lctx.roundRect) lctx.roundRect(4, 4, 248, 56, 12);
-    else lctx.rect(4, 4, 248, 56);
-    lctx.fill();
-    lctx.fillStyle = '#0a1424';
-    lctx.font = 'bold 24px "Segoe UI", sans-serif';
-    lctx.textAlign = 'center';
-    lctx.textBaseline = 'middle';
     const footText = preferredFoot === 'R' ? 'SAĞ AYAK' : 'SOL AYAK';
-    lctx.fillText(`${name} (${footText})`, 128, 32);
-    const labelTex = new THREE.CanvasTexture(labelCanvas);
-    const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true }));
-    labelSprite.position.set(0, 2.3, 0);
-    labelSprite.scale.set(1.4, 0.35, 1);
+    const labelSprite = this.createNameLabelSprite(`${name} (${footText})`, 'rgba(0, 242, 254, 0.88)', '#0a1424');
     group.add(labelSprite);
 
     group.position.copy(kickerPos);
@@ -817,6 +801,27 @@ class PlayerModels {
 
     this.createKickZoneIndicator();
     return this.kicker;
+  }
+
+  createNameLabelSprite(text, bgColor = 'rgba(0, 242, 254, 0.88)', textColor = '#0a1424') {
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 320;
+    labelCanvas.height = 64;
+    const lctx = labelCanvas.getContext('2d');
+    lctx.fillStyle = bgColor;
+    if (lctx.roundRect) lctx.roundRect(4, 4, 312, 56, 12);
+    else lctx.rect(4, 4, 312, 56);
+    lctx.fill();
+    lctx.fillStyle = textColor;
+    lctx.font = 'bold 24px "Segoe UI", sans-serif';
+    lctx.textAlign = 'center';
+    lctx.textBaseline = 'middle';
+    lctx.fillText(String(text || '').slice(0, 24), 160, 32);
+    const labelTex = new THREE.CanvasTexture(labelCanvas);
+    const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true }));
+    labelSprite.position.set(0, 2.3, 0);
+    labelSprite.scale.set(1.55, 0.35, 1);
+    return labelSprite;
   }
 
   /**
@@ -1504,6 +1509,9 @@ class PlayerModels {
     visualGroup.add(leftArmGroup);
     visualGroup.add(rightArmGroup);
 
+    const labelSprite = this.createNameLabelSprite(labelText, 'rgba(0, 255, 136, 0.9)', '#061224');
+    group.add(labelSprite);
+
     group.position.copy(pos);
     group.rotation.set(0, Math.atan2(-pos.x, -pos.z), 0);
     this.scene.add(group);
@@ -1518,11 +1526,22 @@ class PlayerModels {
       rightLegGroup: rLeg,
       leftArmGroup: leftArmGroup,
       rightArmGroup: rightArmGroup,
+      labelSprite: labelSprite,
       isKicking: false,
       _animInterval: null,
       runCycle: 0
     };
     return this.teammate;
+  }
+
+  updateTeammateLabel(labelText) {
+    if (!this.teammate || !this.teammate.group) return;
+    if (this.teammate.labelSprite) {
+      this.teammate.group.remove(this.teammate.labelSprite);
+    }
+    const nextSprite = this.createNameLabelSprite(labelText, 'rgba(0, 255, 136, 0.9)', '#061224');
+    this.teammate.group.add(nextSprite);
+    this.teammate.labelSprite = nextSprite;
   }
 
   triggerTeammateKickAnimation(onImpactCallback) {
