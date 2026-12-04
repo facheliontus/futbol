@@ -148,31 +148,40 @@ class PlayerModels {
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
     const browMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
 
-    // Kafatası & Çene
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 18), skinMat);
-    cranium.scale.set(1.0, 1.14, 1.05);
+    // Kafatası & Yumuşatılmış Atletik Çene
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 20), skinMat);
+    cranium.scale.set(0.98, 1.14, 1.04);
     cranium.castShadow = true;
     headGroup.add(cranium);
 
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.09, 0.13), skinMat);
-    jaw.position.set(0, -0.11, 0.04);
+    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.085, 0.11, 14), skinMat);
+    jaw.position.set(0, -0.105, 0.035);
+    jaw.scale.set(1.0, 1.0, 0.92);
     headGroup.add(jaw);
 
     // Kulaklar
-    const earGeo = new THREE.BoxGeometry(0.035, 0.075, 0.045);
+    const earGeo = new THREE.SphereGeometry(0.032, 10, 10);
     const lEar = new THREE.Mesh(earGeo, skinMat);
-    lEar.position.set(-0.185, -0.01, 0);
+    lEar.scale.set(0.6, 1.25, 0.85);
+    lEar.position.set(-0.178, -0.01, -0.01);
     headGroup.add(lEar);
     const rEar = new THREE.Mesh(earGeo, skinMat);
-    rEar.position.set(0.185, -0.01, 0);
+    rEar.scale.set(0.6, 1.25, 0.85);
+    rEar.position.set(0.178, -0.01, -0.01);
     headGroup.add(rEar);
 
     // Burun
-    const noseGeo = new THREE.ConeGeometry(0.025, 0.06, 6);
+    const noseGeo = new THREE.ConeGeometry(0.024, 0.058, 8);
     const nose = new THREE.Mesh(noseGeo, skinMat);
     nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, 0.01, 0.185);
+    nose.position.set(0, 0.008, 0.185);
     headGroup.add(nose);
+
+    // Ağız / İfade Çizgisi
+    const mouthMat = new THREE.MeshBasicMaterial({ color: 0xa66b56 });
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.012, 0.015), mouthMat);
+    mouth.position.set(0, -0.072, 0.158);
+    headGroup.add(mouth);
 
     // Gözler & İris
     const eyeGeo = new THREE.SphereGeometry(0.024, 8, 8);
@@ -399,27 +408,37 @@ class PlayerModels {
     const frontMat = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.5, metalness: 0.15 });
     const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.5, metalness: 0.15 });
 
-    // Üst Göğüs Plakası (V-Taper Geniş Göğüs)
-    const upperChestGeo = new THREE.BoxGeometry(0.56, 0.38, 0.28);
+    // Üst Göğüs Plakası (V-Taper Geniş Göğüs + Yumuşak Omuz Köprüsü)
+    const upperChestGeo = new THREE.BoxGeometry(0.54, 0.37, 0.27);
     const chestMaterials = [sideMat, sideMat, sideMat, sideMat, frontMat, backMat];
     const upperChest = new THREE.Mesh(upperChestGeo, chestMaterials);
     upperChest.position.y = 1.34;
     upperChest.castShadow = true;
     torsoGroup.add(upperChest);
 
+    // Yaka Halkası (3D Forma Yakası)
+    const collarMat = new THREE.MeshStandardMaterial({ color: isGK ? 0x0a1424 : 0xffffff, roughness: 0.5 });
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 8, 18), collarMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, 1.525, 0.01);
+    torsoGroup.add(collar);
+
     // Omuz Başları (Deltoid Caps)
-    const deltoidGeo = new THREE.SphereGeometry(0.095, 14, 14);
+    const deltoidGeo = new THREE.SphereGeometry(0.098, 16, 14);
     const lDelt = new THREE.Mesh(deltoidGeo, sideMat);
-    lDelt.position.set(-0.30, 1.45, 0);
+    lDelt.scale.set(1.05, 0.95, 1.0);
+    lDelt.position.set(-0.295, 1.445, 0);
     torsoGroup.add(lDelt);
     const rDelt = new THREE.Mesh(deltoidGeo, sideMat);
-    rDelt.position.set(0.30, 1.45, 0);
+    rDelt.scale.set(1.05, 0.95, 1.0);
+    rDelt.position.set(0.295, 1.445, 0);
     torsoGroup.add(rDelt);
 
     // Daralan Atletik Karın / Bel (Tapered Waist)
-    const waistGeo = new THREE.CylinderGeometry(0.24, 0.21, 0.28, 14);
+    const waistGeo = new THREE.CylinderGeometry(0.245, 0.215, 0.29, 16);
     const waist = new THREE.Mesh(waistGeo, sideMat);
     waist.position.y = 1.04;
+    waist.scale.set(1.04, 1.0, 0.64);
     waist.castShadow = true;
     torsoGroup.add(waist);
 
@@ -427,56 +446,75 @@ class PlayerModels {
   }
 
   // ==========================================================
-  // 4. ATLETİK BACAK, ÇİZGİLİ TOZLUK, AYAK BİLEK BANDAJI & 3D KRAMPON
+  // 4. ANATOMİK EKLEMLİ BACAK (Kalça -> Uyluk -> Diz Eklemi -> Kalf/Tozluk -> Ayak Bileği -> Krampon)
   // ==========================================================
-  createAthleticLeg(isLeft = true, skinColorHex = 0xffdbac, sockColorHex = 0xffffff, stripeColorHex = 0xe74c3c, bootColorHex = 0x111827, bootAccentHex = 0x00f2fe, bootStyle = 'boot_copa') {
+  createAthleticLeg(isLeft = true, skinColorHex = 0xffdbac, sockColorHex = 0xffffff, stripeColorHex = 0xe74c3c, bootColorHex = 0x111827, bootAccentHex = 0x00f2fe, bootStyle = 'boot_copa', shortsColorHex = 0x111111) {
     const legGroup = new THREE.Group();
-    const hipX = isLeft ? -0.17 : 0.17;
-    legGroup.position.set(hipX, 0.75, 0);
+    const hipX = isLeft ? -0.165 : 0.165;
+    legGroup.position.set(hipX, 0.78, 0);
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: skinColorHex, roughness: 0.65 });
-    const sockMat = new THREE.MeshStandardMaterial({ color: sockColorHex, roughness: 0.75 });
-    const stripeMat = new THREE.MeshStandardMaterial({ color: stripeColorHex, roughness: 0.6 });
-    const tapeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }); // Beyaz bilek bandajı
+    const skinMat = new THREE.MeshStandardMaterial({ color: skinColorHex, roughness: 0.62 });
+    const sockMat = new THREE.MeshStandardMaterial({ color: sockColorHex, roughness: 0.72 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: stripeColorHex, roughness: 0.55 });
+    const tapeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+    const shortsLegMat = new THREE.MeshStandardMaterial({ color: shortsColorHex, roughness: 0.78 });
+
+    // Şort Paçası (Kalçayla birlikte döner, sert köşeleri gizler)
+    const shortsLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.114, 0.19, 14), shortsLegMat);
+    shortsLeg.position.y = -0.05;
+    shortsLeg.castShadow = true;
+    legGroup.add(shortsLeg);
 
     // Üst Uyluk / Kuadriseps Kası (Thigh)
-    const thighGeo = new THREE.CylinderGeometry(0.098, 0.082, 0.36, 14);
+    const thighGeo = new THREE.CylinderGeometry(0.105, 0.082, 0.34, 14);
     const thigh = new THREE.Mesh(thighGeo, skinMat);
-    thigh.position.y = -0.18;
+    thigh.position.y = -0.21;
     thigh.castShadow = true;
     legGroup.add(thigh);
 
-    // Diz Kapağı (Anatomik Patella)
-    const kneeGeo = new THREE.SphereGeometry(0.076, 12, 12);
-    const knee = new THREE.Mesh(kneeGeo, skinMat);
-    knee.position.set(0, -0.36, 0.018);
-    legGroup.add(knee);
+    // DİZ EKLEMİ (Knee Pivot Group - Koşarken ve gerilirken gerçekçi bükülür!)
+    const kneeGroup = new THREE.Group();
+    kneeGroup.position.set(0, -0.38, 0);
+    legGroup.add(kneeGroup);
 
-    // Alt Bacak ve Çizgili Tozluk (Gastroknemius Kalf Kası)
-    const calfGeo = new THREE.CylinderGeometry(0.085, 0.072, 0.38, 14);
+    // Diz Kapağı (Anatomik Patella)
+    const kneeGeo = new THREE.SphereGeometry(0.078, 12, 12);
+    const knee = new THREE.Mesh(kneeGeo, skinMat);
+    knee.position.set(0, 0, 0.012);
+    kneeGroup.add(knee);
+
+    // Alt Bacak ve Çizgili Tozluk (Gastroknemius Kalf Kası + Tekmelik kabartısı)
+    const calfGeo = new THREE.CylinderGeometry(0.088, 0.068, 0.36, 14);
     const calf = new THREE.Mesh(calfGeo, sockMat);
-    calf.position.y = -0.56;
+    calf.position.y = -0.19;
     calf.castShadow = true;
-    legGroup.add(calf);
+    kneeGroup.add(calf);
 
     // Tozluk Çift Çizgisi
-    const stripe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.087, 0.087, 0.028, 14), stripeMat);
-    stripe1.position.y = -0.42;
-    legGroup.add(stripe1);
-    const stripe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.087, 0.087, 0.024, 14), stripeMat);
-    stripe2.position.y = -0.47;
-    legGroup.add(stripe2);
+    const stripe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.026, 14), stripeMat);
+    stripe1.position.y = -0.055;
+    kneeGroup.add(stripe1);
+    const stripe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.022, 14), stripeMat);
+    stripe2.position.y = -0.105;
+    kneeGroup.add(stripe2);
 
-    // Modern Profesyonel Ayak Bileği Beyaz Bandajı (Bellingham / Neymar Ankle Grip Tape)
-    const ankleTape = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.055, 14), tapeMat);
-    ankleTape.position.y = -0.68;
-    legGroup.add(ankleTape);
+    // Modern Profesyonel Ayak Bileği Beyaz Bandajı (Ankle Grip Tape)
+    const ankleTape = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.073, 0.052, 14), tapeMat);
+    ankleTape.position.y = -0.33;
+    kneeGroup.add(ankleTape);
+
+    // AYAK BİLEĞİ EKLEMİ (Ankle Pivot Group)
+    const ankleGroup = new THREE.Group();
+    ankleGroup.position.set(0, -0.37, 0);
+    kneeGroup.add(ankleGroup);
 
     // 3D Detaylı Krampon
     const boot = this.createBoot(isLeft, bootColorHex, bootAccentHex, bootStyle);
-    boot.position.set(0, -0.74, 0.04);
-    legGroup.add(boot);
+    boot.position.set(0, -0.02, 0.04);
+    ankleGroup.add(boot);
 
+    legGroup.kneeGroup = kneeGroup;
+    legGroup.ankleGroup = ankleGroup;
     return legGroup;
   }
 
@@ -825,32 +863,71 @@ class PlayerModels {
   }
 
   /**
-   * Oyuncu kollarını (sol/sağ) oluşturur; tüm karakter tiplerinde ortak kullanılır.
+   * Dirsek eklemli, kısa kollu formalı, önkollu ve 3D elli atletik kolları oluşturur.
    */
-  createAthleticArms(jerseyColorHex = 0xe74c3c, hasWristband = false) {
-    const armMat = new THREE.MeshStandardMaterial({ color: jerseyColorHex, roughness: 0.5 });
-    const armGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.52, 10);
+  createAthleticArms(jerseyColorHex = 0xe74c3c, hasWristband = false, skinColorHex = 0xffdbac) {
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: jerseyColorHex, roughness: 0.5 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: skinColorHex, roughness: 0.62 });
+    const wristbandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
 
-    const leftArmGroup = new THREE.Group();
-    leftArmGroup.position.set(-0.34, 1.45, 0);
-    const lArm = new THREE.Mesh(armGeo, armMat);
-    lArm.position.y = -0.24;
-    leftArmGroup.add(lArm);
+    const buildArm = (isLeft) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(isLeft ? -0.34 : 0.34, 1.45, 0);
 
-    const rightArmGroup = new THREE.Group();
-    rightArmGroup.position.set(0.34, 1.45, 0);
-    const rArm = new THREE.Mesh(armGeo, armMat);
-    rArm.position.y = -0.24;
-    rightArmGroup.add(rArm);
+      // Kısa forma kolu
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.068, 0.17, 12), sleeveMat);
+      sleeve.position.y = -0.075;
+      sleeve.castShadow = true;
+      armGroup.add(sleeve);
 
-    if (hasWristband) {
-      const wristbandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-      const rWristband = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.07, 12), wristbandMat);
-      rWristband.position.y = -0.42;
-      rightArmGroup.add(rWristband);
-    }
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.069, 0.069, 0.02, 12), trimMat);
+      cuff.position.y = -0.155;
+      armGroup.add(cuff);
 
-    return { leftArmGroup, rightArmGroup };
+      // Üst kol ten (biceps/triceps)
+      const upperSkin = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.054, 0.11, 10), skinMat);
+      upperSkin.position.y = -0.21;
+      armGroup.add(upperSkin);
+
+      // DİRSEK EKLEMİ (Elbow Pivot)
+      const elbowGroup = new THREE.Group();
+      elbowGroup.position.set(0, -0.26, 0);
+      armGroup.add(elbowGroup);
+
+      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), skinMat);
+      elbowGroup.add(elbowCap);
+
+      // Önkol
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.042, 0.24, 10), skinMat);
+      forearm.position.y = -0.12;
+      forearm.castShadow = true;
+      elbowGroup.add(forearm);
+
+      if (hasWristband && !isLeft) {
+        const wristband = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.055, 12), wristbandMat);
+        wristband.position.y = -0.20;
+        elbowGroup.add(wristband);
+      }
+
+      // 3D El (Avuç + Başparmak)
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.072, 0.032), skinMat);
+      hand.position.set(0, -0.27, 0.008);
+      elbowGroup.add(hand);
+
+      const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.036, 0.02), skinMat);
+      thumb.position.set(isLeft ? 0.03 : -0.03, -0.255, 0.02);
+      thumb.rotation.z = isLeft ? -0.4 : 0.4;
+      elbowGroup.add(thumb);
+
+      armGroup.elbowGroup = elbowGroup;
+      return armGroup;
+    };
+
+    return {
+      leftArmGroup: buildArm(true),
+      rightArmGroup: buildArm(false)
+    };
   }
 
   /**
@@ -867,17 +944,79 @@ class PlayerModels {
       char.group.position.y = 0.11;
       char.group.rotation.z = 0;
     }
-    if (char.leftLegGroup) char.leftLegGroup.rotation.set(0, 0, 0);
-    if (char.rightLegGroup) char.rightLegGroup.rotation.set(0, 0, 0);
-    if (char.leftArmGroup) char.leftArmGroup.rotation.set(0, 0, 0);
-    if (char.rightArmGroup) char.rightArmGroup.rotation.set(0, 0, 0);
+    if (char.visualGroup) {
+      char.visualGroup.position.set(0, 0, 0);
+      char.visualGroup.rotation.set(0, 0, 0);
+    }
+    if (char.torso) char.torso.rotation.set(0, 0, 0);
+    const resetLeg = (leg) => {
+      if (!leg) return;
+      leg.rotation.set(0, 0, 0);
+      if (leg.kneeGroup) leg.kneeGroup.rotation.set(0, 0, 0);
+      if (leg.ankleGroup) leg.ankleGroup.rotation.set(0, 0, 0);
+    };
+    const resetArm = (arm) => {
+      if (!arm) return;
+      arm.rotation.set(0, 0, 0);
+      if (arm.elbowGroup) arm.elbowGroup.rotation.set(0, 0, 0);
+    };
+    resetLeg(char.leftLegGroup);
+    resetLeg(char.rightLegGroup);
+    resetArm(char.leftArmGroup);
+    resetArm(char.rightArmGroup);
     if (char.head) char.head.rotation.set(0, 0, 0);
   }
 
+  /**
+   * Topa vuruş anında çim/darbe tozu efekti oluşturur.
+   */
+  spawnKickDust(pos) {
+    if (!this.scene || !pos) return;
+    const count = 8;
+    const particles = [];
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0x86efac : 0xe2e8f0,
+        transparent: true,
+        opacity: 0.75
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), mat);
+      mesh.position.set(pos.x, 0.08, pos.z);
+      this.scene.add(mesh);
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = 1.6 + Math.random() * 2.2;
+      particles.push({
+        mesh,
+        vx: Math.cos(angle) * speed,
+        vy: 1.1 + Math.random() * 1.4,
+        vz: Math.sin(angle) * speed
+      });
+    }
+    let life = 0;
+    const dustTimer = setInterval(() => {
+      life += 0.08;
+      particles.forEach((p) => {
+        p.mesh.position.x += p.vx * 0.02;
+        p.mesh.position.y = Math.max(0.03, p.mesh.position.y + p.vy * 0.02);
+        p.mesh.position.z += p.vz * 0.02;
+        p.vy -= 0.14;
+        p.mesh.material.opacity = Math.max(0, 0.75 * (1 - life));
+      });
+      if (life >= 1) {
+        clearInterval(dustTimer);
+        particles.forEach((p) => {
+          this.scene.remove(p.mesh);
+          p.mesh.geometry.dispose();
+          p.mesh.material.dispose();
+        });
+      }
+    }, 20);
+  }
+
   // ==========================================================
-  // AYAK SEÇİMİNE GÖRE STANDART ŞUT ANİMASYONU (Plase / Sert Üst)
+  // AYAK SEÇİMİNE GÖRE PROFESYONEL ŞUT ANİMASYONU (Koşarak Yaklaşma + Diz Kırbaç + Takip)
   // ==========================================================
-  triggerKickAnimation(onImpactCallback, targetChar = null, preferredFoot = 'R') {
+  triggerKickAnimation(onImpactCallback, targetChar = null, preferredFoot = 'R', ballPos = null) {
     const char = targetChar || this.kicker;
     if (!char) {
       if (typeof onImpactCallback === 'function') onImpactCallback();
@@ -890,28 +1029,158 @@ class PlayerModels {
     const kickLeg = isRight ? char.rightLegGroup : char.leftLegGroup;
     const plantLeg = isRight ? char.leftLegGroup : char.rightLegGroup;
     const oppositeArm = isRight ? char.leftArmGroup : char.rightArmGroup;
+    const kickArm = isRight ? char.rightArmGroup : char.leftArmGroup;
+
+    // Top ile oyuncu arasında mesafe varsa doğal yaklaşma koşusu ekle (Frikik & Penaltı)
+    const startPos = char.group.position.clone();
+    let endPos = startPos.clone();
+    let hasRunUp = false;
+    if (ballPos) {
+      const distToBall = Math.hypot(ballPos.x - startPos.x, ballPos.z - startPos.z);
+      if (distToBall > 1.05 && distToBall < 5.0) {
+        hasRunUp = true;
+        const dirX = (ballPos.x - startPos.x) / distToBall;
+        const dirZ = (ballPos.z - startPos.z) / distToBall;
+        const sideX = (isRight ? -0.22 : 0.22);
+        endPos.set(
+          ballPos.x - dirX * 0.56 + sideX,
+          startPos.y,
+          ballPos.z - dirZ * 0.56
+        );
+      }
+    }
+
+    const runEnd = hasRunUp ? 0.36 : 0.0;
+    const windEnd = hasRunUp ? 0.56 : 0.35;
+    const strikeEnd = hasRunUp ? 0.74 : 0.65;
+    const leanDir = isRight ? -1 : 1;
 
     let t = 0;
-    char._animInterval = setInterval(() => {
-      t += 0.08;
+    const dtStep = hasRunUp ? 0.045 : 0.068;
 
-      if (t < 0.38) {
-        const p = t / 0.38;
-        if (kickLeg) kickLeg.rotation.x = -Math.sin(p * (Math.PI / 2)) * 1.25;
-        if (plantLeg) plantLeg.rotation.x = 0.2 * p;
-        if (oppositeArm) oppositeArm.rotation.x = 0.7 * p;
-      } else if (t < 0.68) {
-        const progress = (t - 0.38) / 0.30;
-        if (kickLeg) kickLeg.rotation.x = -1.25 + (progress * 2.65);
-        if (plantLeg) plantLeg.rotation.x = 0.2 * (1 - progress);
-        if (progress >= 0.45 && onImpactCallback) {
+    char._animInterval = setInterval(() => {
+      t += dtStep;
+
+      if (hasRunUp && t < runEnd) {
+        // 1. Koşarak Topa Yaklaşma Adımları
+        const p = t / runEnd;
+        const stride = Math.sin(p * Math.PI * 3.0);
+        char.group.position.x = THREE.MathUtils.lerp(startPos.x, endPos.x, p);
+        char.group.position.z = THREE.MathUtils.lerp(startPos.z, endPos.z, p);
+        if (char.visualGroup) {
+          char.visualGroup.position.y = Math.abs(stride) * 0.05;
+          char.visualGroup.rotation.x = 0.14;
+        }
+        if (kickLeg) {
+          kickLeg.rotation.x = stride * 0.62;
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = Math.max(0.08, -stride * 0.9);
+        }
+        if (plantLeg) {
+          plantLeg.rotation.x = -stride * 0.62;
+          if (plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = Math.max(0.08, stride * 0.9);
+        }
+        if (oppositeArm) {
+          oppositeArm.rotation.x = stride * 0.55;
+          if (oppositeArm.elbowGroup) oppositeArm.elbowGroup.rotation.x = -0.75;
+        }
+        if (kickArm) {
+          kickArm.rotation.x = -stride * 0.55;
+          if (kickArm.elbowGroup) kickArm.elbowGroup.rotation.x = -0.75;
+        }
+      } else if (t < windEnd) {
+        // 2. Destek Ayağı Basma & Kalça/Diz Gerilmesi (Pozitif X = Arkaya Gerilme!)
+        const p = (t - runEnd) / (windEnd - runEnd);
+        const ease = Math.sin(p * (Math.PI / 2));
+        if (hasRunUp) {
+          char.group.position.x = endPos.x;
+          char.group.position.z = endPos.z;
+        }
+        if (char.visualGroup) {
+          char.visualGroup.position.y = -0.04 * ease;
+          char.visualGroup.rotation.x = 0.08 * ease;
+          char.visualGroup.rotation.z = leanDir * 0.22 * ease;
+        }
+        if (char.torso) char.torso.rotation.y = -leanDir * 0.28 * ease;
+
+        if (kickLeg) {
+          kickLeg.rotation.x = 0.95 * ease; // Arkaya gerilme
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = 1.25 * ease; // Diz bükülür
+          if (kickLeg.ankleGroup) kickLeg.ankleGroup.rotation.x = 0.35 * ease;
+        }
+        if (plantLeg) {
+          plantLeg.rotation.x = -0.22 * ease;
+          if (plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = 0.32 * ease; // Destek dizi ağırlığı taşır
+        }
+        if (oppositeArm) {
+          oppositeArm.rotation.x = -0.75 * ease;
+          oppositeArm.rotation.z = leanDir * 0.55 * ease;
+          if (oppositeArm.elbowGroup) oppositeArm.elbowGroup.rotation.x = -0.65 * ease;
+        }
+        if (kickArm) {
+          kickArm.rotation.x = 0.45 * ease;
+          kickArm.rotation.z = -leanDir * 0.25 * ease;
+          if (kickArm.elbowGroup) kickArm.elbowGroup.rotation.x = -0.5 * ease;
+        }
+      } else if (t < strikeEnd) {
+        // 3. Patlayıcı Vuruş & Diz Kırbaçlama (Pozitiften Negatif X'e = Öne Savrulma!)
+        const p = (t - windEnd) / (strikeEnd - windEnd);
+        if (char.visualGroup) {
+          char.visualGroup.position.y = -0.04 * (1 - p);
+          char.visualGroup.rotation.x = THREE.MathUtils.lerp(0.08, -0.10, p);
+          char.visualGroup.rotation.z = leanDir * THREE.MathUtils.lerp(0.22, 0.28, p);
+        }
+        if (char.torso) char.torso.rotation.y = leanDir * THREE.MathUtils.lerp(-0.28, 0.32, p);
+
+        if (kickLeg) {
+          kickLeg.rotation.x = THREE.MathUtils.lerp(0.95, -1.12, p); // Öne güçlü şut savruluşu!
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = THREE.MathUtils.lerp(1.25, 0.06, p);
+          if (kickLeg.ankleGroup) kickLeg.ankleGroup.rotation.x = 0.28;
+        }
+        if (plantLeg) {
+          plantLeg.rotation.x = THREE.MathUtils.lerp(-0.22, 0.14, p);
+          if (plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = THREE.MathUtils.lerp(0.32, 0.12, p);
+        }
+        if (oppositeArm) {
+          oppositeArm.rotation.x = THREE.MathUtils.lerp(-0.75, 0.55, p);
+          oppositeArm.rotation.z = leanDir * 0.65;
+          if (oppositeArm.elbowGroup) oppositeArm.elbowGroup.rotation.x = -0.45;
+        }
+        if (kickArm) {
+          kickArm.rotation.x = THREE.MathUtils.lerp(0.45, -0.45, p);
+          if (kickArm.elbowGroup) kickArm.elbowGroup.rotation.x = -0.65;
+        }
+
+        if (p >= 0.48 && onImpactCallback) {
+          if (ballPos) this.spawnKickDust(ballPos);
           try { onImpactCallback(); } catch (err) { console.error("Kick callback error:", err); }
           onImpactCallback = null;
         }
       } else if (t < 1.0) {
-        const progress = (t - 0.68) / 0.32;
-        if (kickLeg) kickLeg.rotation.x = 1.4 * (1 - progress);
-        if (oppositeArm) oppositeArm.rotation.x = 0.7 * (1 - progress);
+        // 4. Takip Salınımı & Dengeli Duruşa Dönüş (Follow-Through)
+        const p = (t - strikeEnd) / (1.0 - strikeEnd);
+        if (char.visualGroup) {
+          char.visualGroup.rotation.x = -0.10 * (1 - p);
+          char.visualGroup.rotation.z = leanDir * 0.28 * (1 - p);
+        }
+        if (char.torso) char.torso.rotation.y = leanDir * 0.32 * (1 - p);
+        if (kickLeg) {
+          kickLeg.rotation.x = -1.12 * (1 - p);
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = 0.06 + 0.14 * Math.sin(p * Math.PI);
+          if (kickLeg.ankleGroup) kickLeg.ankleGroup.rotation.x = 0.28 * (1 - p);
+        }
+        if (plantLeg) {
+          plantLeg.rotation.x = 0.14 * (1 - p);
+          if (plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = 0.12 * (1 - p);
+        }
+        if (oppositeArm) {
+          oppositeArm.rotation.x = 0.55 * (1 - p);
+          oppositeArm.rotation.z = leanDir * 0.65 * (1 - p);
+          if (oppositeArm.elbowGroup) oppositeArm.elbowGroup.rotation.x = -0.45 * (1 - p);
+        }
+        if (kickArm) {
+          kickArm.rotation.x = -0.45 * (1 - p);
+          if (kickArm.elbowGroup) kickArm.elbowGroup.rotation.x = -0.65 * (1 - p);
+        }
       } else {
         clearInterval(char._animInterval);
         char._animInterval = null;
@@ -919,21 +1188,19 @@ class PlayerModels {
           try { onImpactCallback(); } catch (err) { console.error("Kick safety callback:", err); }
           onImpactCallback = null;
         }
-        if (kickLeg) kickLeg.rotation.x = 0;
-        if (plantLeg) plantLeg.rotation.x = 0;
-        if (oppositeArm) oppositeArm.rotation.x = 0;
-        char.isKicking = false;
+        this.stopCharacterAnimation(char);
       }
     }, 20);
   }
 
   // ==========================================================
-  // QUARESMA / MODRIC İKONİK TRİVELA ANİMASYONU (Dış Ayak Kamçısı)
+  // QUARESMA / MODRIC İKONİK TRİVELA ANİMASYONU (Koşarak Yaklaşma + Dış Ayak Kamçısı)
   // ==========================================================
-  triggerTrivelaAnimation(arg1, arg2, arg3) {
+  triggerTrivelaAnimation(arg1, arg2, arg3, arg4 = null) {
     let onImpactCallback = null;
     let targetChar = null;
     let preferredFoot = 'R';
+    const ballPos = arg4 || null;
 
     if (typeof arg1 === 'function') {
       onImpactCallback = arg1;
@@ -962,69 +1229,114 @@ class PlayerModels {
     const plantLeg = isRight ? char.leftLegGroup : char.rightLegGroup;
     const balanceArm = isRight ? char.leftArmGroup : char.rightArmGroup;
 
-    const startRotZ = char.group.rotation.z;
+    const startPos = char.group.position.clone();
+    let endPos = startPos.clone();
+    let hasRunUp = false;
+    if (ballPos) {
+      const distToBall = Math.hypot(ballPos.x - startPos.x, ballPos.z - startPos.z);
+      if (distToBall > 1.05 && distToBall < 5.0) {
+        hasRunUp = true;
+        const dirX = (ballPos.x - startPos.x) / distToBall;
+        const dirZ = (ballPos.z - startPos.z) / distToBall;
+        endPos.set(ballPos.x - dirX * 0.56 + (isRight ? -0.25 : 0.25), startPos.y, ballPos.z - dirZ * 0.56);
+      }
+    }
+
+    const runEnd = hasRunUp ? 0.34 : 0.0;
+    const windEnd = hasRunUp ? 0.56 : 0.38;
+    const strikeEnd = hasRunUp ? 0.76 : 0.68;
+    const leanAngle = isRight ? -0.42 : 0.42;
     let t = 0;
+    const dtStep = hasRunUp ? 0.045 : 0.065;
 
     char._animInterval = setInterval(() => {
-      t += 0.075;
+      t += dtStep;
 
-      if (t < 0.4) {
-        const p = t / 0.4;
-        const leanAngle = isRight ? 0.42 : -0.42;
-        char.group.rotation.z = startRotZ + (leanAngle * p);
-
-        if (kickLeg) {
-          kickLeg.rotation.x = -Math.sin(p * (Math.PI / 2)) * 1.35;
-          kickLeg.rotation.y = isRight ? -0.35 * p : 0.35 * p;
-          kickLeg.rotation.z = isRight ? -0.28 * p : 0.28 * p;
+      if (hasRunUp && t < runEnd) {
+        const p = t / runEnd;
+        const stride = Math.sin(p * Math.PI * 3.0);
+        char.group.position.x = THREE.MathUtils.lerp(startPos.x, endPos.x, p);
+        char.group.position.z = THREE.MathUtils.lerp(startPos.z, endPos.z, p);
+        if (char.visualGroup) {
+          char.visualGroup.position.y = Math.abs(stride) * 0.05;
+          char.visualGroup.rotation.x = 0.14;
         }
-
+        if (kickLeg) {
+          kickLeg.rotation.x = stride * 0.62;
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = Math.max(0.08, -stride * 0.9);
+        }
+        if (plantLeg) {
+          plantLeg.rotation.x = -stride * 0.62;
+          if (plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = Math.max(0.08, stride * 0.9);
+        }
+      } else if (t < windEnd) {
+        const p = (t - runEnd) / (windEnd - runEnd);
+        const ease = Math.sin(p * (Math.PI / 2));
+        if (hasRunUp) {
+          char.group.position.x = endPos.x;
+          char.group.position.z = endPos.z;
+        }
+        if (char.visualGroup) {
+          char.visualGroup.rotation.z = leanAngle * ease;
+          char.visualGroup.rotation.x = 0.1 * ease;
+        }
+        if (kickLeg) {
+          kickLeg.rotation.x = 0.92 * ease;
+          kickLeg.rotation.y = (isRight ? -0.35 : 0.35) * ease;
+          kickLeg.rotation.z = (isRight ? -0.30 : 0.30) * ease;
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = 1.2 * ease;
+        }
+        if (plantLeg && plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = 0.32 * ease;
         if (balanceArm) {
-          balanceArm.rotation.x = 0.9 * p;
-          balanceArm.rotation.z = isRight ? -0.5 * p : 0.5 * p;
+          balanceArm.rotation.x = -0.8 * ease;
+          balanceArm.rotation.z = (isRight ? -0.65 : 0.65) * ease;
+          if (balanceArm.elbowGroup) balanceArm.elbowGroup.rotation.x = -0.5 * ease;
         }
-      } else if (t < 0.7) {
-        const p = (t - 0.4) / 0.3;
+      } else if (t < strikeEnd) {
+        const p = (t - windEnd) / (strikeEnd - windEnd);
+        if (char.visualGroup) char.visualGroup.rotation.z = leanAngle;
         if (kickLeg) {
-          kickLeg.rotation.x = -1.35 + (p * 2.85);
-          kickLeg.rotation.y = isRight ? -0.35 + (p * 0.7) : 0.35 - (p * 0.7);
-          kickLeg.rotation.z = isRight ? -0.28 + (p * 0.5) : 0.28 - (p * 0.5);
+          kickLeg.rotation.x = THREE.MathUtils.lerp(0.92, -1.15, p);
+          kickLeg.rotation.y = isRight ? -0.35 + (p * 0.78) : 0.35 - (p * 0.78);
+          kickLeg.rotation.z = isRight ? -0.30 + (p * 0.55) : 0.30 - (p * 0.55);
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = THREE.MathUtils.lerp(1.2, 0.08, p);
         }
-
         if (p >= 0.45 && onImpactCallback) {
-          try { onImpactCallback(); } catch(err) { console.error("Trivela onImpact error:", err); }
+          if (ballPos) this.spawnKickDust(ballPos);
+          try { onImpactCallback(); } catch (err) { console.error("Trivela onImpact error:", err); }
           onImpactCallback = null;
         }
-      } else if (t < 1.05) {
-        const p = (t - 0.7) / 0.35;
-        const leanAngle = isRight ? 0.42 : -0.42;
-        char.group.rotation.z = startRotZ + leanAngle * (1 - p);
-        if (kickLeg) {
-          kickLeg.rotation.x = 1.5 * (1 - p);
-          kickLeg.rotation.y = 0;
-          kickLeg.rotation.z = 0;
+      } else if (t < 1.0) {
+        const p = (t - strikeEnd) / (1.0 - strikeEnd);
+        if (char.visualGroup) {
+          char.visualGroup.rotation.z = leanAngle * (1 - p);
+          char.visualGroup.rotation.x = 0.1 * (1 - p);
         }
+        if (kickLeg) {
+          kickLeg.rotation.x = -1.15 * (1 - p);
+          kickLeg.rotation.y = (isRight ? 0.43 : -0.43) * (1 - p);
+          kickLeg.rotation.z = (isRight ? 0.25 : -0.25) * (1 - p);
+          if (kickLeg.kneeGroup) kickLeg.kneeGroup.rotation.x = 0.08 * (1 - p);
+        }
+        if (plantLeg && plantLeg.kneeGroup) plantLeg.kneeGroup.rotation.x = 0.32 * (1 - p);
         if (balanceArm) {
-          balanceArm.rotation.x = 0.9 * (1 - p);
-          balanceArm.rotation.z = 0;
+          balanceArm.rotation.x = -0.8 * (1 - p);
+          balanceArm.rotation.z = (isRight ? -0.65 : 0.65) * (1 - p);
+          if (balanceArm.elbowGroup) balanceArm.elbowGroup.rotation.x = -0.5 * (1 - p);
         }
       } else {
         clearInterval(char._animInterval);
         char._animInterval = null;
         if (onImpactCallback) {
-          try { onImpactCallback(); } catch(err) { console.error("Trivela safety callback:", err); }
+          try { onImpactCallback(); } catch (err) { console.error("Trivela safety callback:", err); }
           onImpactCallback = null;
         }
-        char.group.rotation.z = startRotZ;
-        if (kickLeg) kickLeg.rotation.set(0, 0, 0);
-        if (plantLeg) plantLeg.rotation.set(0, 0, 0);
-        if (balanceArm) balanceArm.rotation.set(0, 0, 0);
-        char.isKicking = false;
+        this.stopCharacterAnimation(char);
       }
     }, 20);
   }
 
-  // VOLE ANİMASYONU
+  // AKROBATİK VOLE ANİMASYONU (Havada Makas Vuruşu)
   triggerVolleyAnimation(onImpactCallback, targetChar = null) {
     const char = targetChar || this.kicker;
     if (!char) {
@@ -1036,36 +1348,53 @@ class PlayerModels {
 
     let t = 0;
     char._animInterval = setInterval(() => {
-      t += 0.07;
-      if (t < 0.4) {
-        char.group.position.y = 0.11 + Math.sin(t / 0.4 * (Math.PI / 2)) * 0.65;
-        if (char.rightLegGroup) char.rightLegGroup.rotation.x = -1.4;
-      } else if (t < 0.75) {
-        const p = (t - 0.4) / 0.35;
-        if (char.rightLegGroup) char.rightLegGroup.rotation.x = -1.4 + (p * 2.8);
+      t += 0.068;
+      if (t < 0.38) {
+        const p = t / 0.38;
+        const ease = Math.sin(p * (Math.PI / 2));
+        char.group.position.y = 0.11 + ease * 0.62;
+        if (char.visualGroup) char.visualGroup.rotation.z = -0.35 * ease;
+        if (char.rightLegGroup) {
+          char.rightLegGroup.rotation.x = 0.85 * ease;
+          if (char.rightLegGroup.kneeGroup) char.rightLegGroup.kneeGroup.rotation.x = 1.15 * ease;
+        }
+        if (char.leftLegGroup && char.leftLegGroup.kneeGroup) {
+          char.leftLegGroup.kneeGroup.rotation.x = 0.8 * ease;
+        }
+        if (char.leftArmGroup) char.leftArmGroup.rotation.z = -0.85 * ease;
+        if (char.rightArmGroup) char.rightArmGroup.rotation.z = 0.55 * ease;
+      } else if (t < 0.72) {
+        const p = (t - 0.38) / 0.34;
+        if (char.visualGroup) char.visualGroup.rotation.z = -0.35 - 0.15 * p;
+        if (char.rightLegGroup) {
+          char.rightLegGroup.rotation.x = THREE.MathUtils.lerp(0.85, -1.25, p);
+          if (char.rightLegGroup.kneeGroup) char.rightLegGroup.kneeGroup.rotation.x = THREE.MathUtils.lerp(1.15, 0.12, p);
+        }
         if (p >= 0.45 && onImpactCallback) {
-          try { onImpactCallback(); } catch(e) {}
+          try { onImpactCallback(); } catch (e) {}
           onImpactCallback = null;
         }
-      } else if (t < 1.05) {
-        const p = (t - 0.75) / 0.3;
-        char.group.position.y = 0.11 + 0.65 * (1 - p);
-        if (char.rightLegGroup) char.rightLegGroup.rotation.x = 1.4 * (1 - p);
+      } else if (t < 1.02) {
+        const p = (t - 0.72) / 0.30;
+        char.group.position.y = 0.11 + 0.62 * (1 - p);
+        if (char.visualGroup) char.visualGroup.rotation.z = -0.5 * (1 - p);
+        if (char.rightLegGroup) char.rightLegGroup.rotation.x = -1.25 * (1 - p);
+        if (char.leftLegGroup && char.leftLegGroup.kneeGroup) char.leftLegGroup.kneeGroup.rotation.x = 0.8 * (1 - p);
+        if (char.leftArmGroup) char.leftArmGroup.rotation.z = -0.85 * (1 - p);
+        if (char.rightArmGroup) char.rightArmGroup.rotation.z = 0.55 * (1 - p);
       } else {
         clearInterval(char._animInterval);
         char._animInterval = null;
         if (onImpactCallback) {
-          try { onImpactCallback(); } catch(e) {}
+          try { onImpactCallback(); } catch (e) {}
           onImpactCallback = null;
         }
-        char.group.position.y = 0.11;
-        if (char.rightLegGroup) char.rightLegGroup.rotation.x = 0;
-        char.isKicking = false;
+        this.stopCharacterAnimation(char);
       }
     }, 20);
   }
 
-  // KAFA VURUŞU ANİMASYONU
+  // YÜKSELEN KAFA VURUŞU ANİMASYONU
   triggerHeaderAnimation(onImpactCallback, targetChar = null) {
     const char = targetChar || this.kicker;
     if (!char) {
@@ -1077,30 +1406,41 @@ class PlayerModels {
 
     let t = 0;
     char._animInterval = setInterval(() => {
-      t += 0.08;
-      if (t < 0.5) {
-        char.group.position.y = 0.11 + Math.sin(t / 0.5 * (Math.PI / 2)) * 0.75;
-        if (char.head) char.head.rotation.x = -0.35;
-      } else if (t < 0.75) {
-        if (char.head) char.head.rotation.x = 0.55;
-        if (onImpactCallback) {
-          try { onImpactCallback(); } catch(e) {}
+      t += 0.072;
+      if (t < 0.45) {
+        const p = t / 0.45;
+        char.group.position.y = 0.11 + Math.sin(p * (Math.PI / 2)) * 0.78;
+        if (char.torso) char.torso.rotation.x = -0.25 * p;
+        if (char.head) char.head.rotation.x = -0.35 * p;
+        if (char.leftLegGroup && char.leftLegGroup.kneeGroup) char.leftLegGroup.kneeGroup.rotation.x = 0.45 * p;
+        if (char.rightLegGroup && char.rightLegGroup.kneeGroup) char.rightLegGroup.kneeGroup.rotation.x = 0.45 * p;
+        if (char.leftArmGroup) char.leftArmGroup.rotation.z = -0.75 * p;
+        if (char.rightArmGroup) char.rightArmGroup.rotation.z = 0.75 * p;
+      } else if (t < 0.72) {
+        const p = (t - 0.45) / 0.27;
+        if (char.torso) char.torso.rotation.x = THREE.MathUtils.lerp(-0.25, 0.32, p);
+        if (char.head) char.head.rotation.x = THREE.MathUtils.lerp(-0.35, 0.48, p);
+        if (p >= 0.35 && onImpactCallback) {
+          try { onImpactCallback(); } catch (e) {}
           onImpactCallback = null;
         }
-      } else if (t < 1.05) {
-        const p = (t - 0.75) / 0.3;
-        char.group.position.y = 0.11 + 0.75 * (1 - p);
-        if (char.head) char.head.rotation.x = 0.55 * (1 - p);
+      } else if (t < 1.02) {
+        const p = (t - 0.72) / 0.30;
+        char.group.position.y = 0.11 + 0.78 * (1 - p);
+        if (char.torso) char.torso.rotation.x = 0.32 * (1 - p);
+        if (char.head) char.head.rotation.x = 0.48 * (1 - p);
+        if (char.leftLegGroup && char.leftLegGroup.kneeGroup) char.leftLegGroup.kneeGroup.rotation.x = 0.45 * (1 - p);
+        if (char.rightLegGroup && char.rightLegGroup.kneeGroup) char.rightLegGroup.kneeGroup.rotation.x = 0.45 * (1 - p);
+        if (char.leftArmGroup) char.leftArmGroup.rotation.z = -0.75 * (1 - p);
+        if (char.rightArmGroup) char.rightArmGroup.rotation.z = 0.75 * (1 - p);
       } else {
         clearInterval(char._animInterval);
         char._animInterval = null;
         if (onImpactCallback) {
-          try { onImpactCallback(); } catch(e) {}
+          try { onImpactCallback(); } catch (e) {}
           onImpactCallback = null;
         }
-        char.group.position.y = 0.11;
-        if (char.head) char.head.rotation.x = 0;
-        char.isKicking = false;
+        this.stopCharacterAnimation(char);
       }
     }, 20);
   }
@@ -1141,8 +1481,8 @@ class PlayerModels {
       shorts.castShadow = true;
       visualGroup.add(shorts);
 
-      const lLeg = this.createAthleticLeg(true, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xf1c40f);
-      const rLeg = this.createAthleticLeg(false, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xf1c40f);
+      const lLeg = this.createAthleticLeg(true, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xf1c40f, 'boot_copa', 0xffffff);
+      const rLeg = this.createAthleticLeg(false, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xf1c40f, 'boot_copa', 0xffffff);
       visualGroup.add(lLeg);
       visualGroup.add(rLeg);
 
@@ -1609,23 +1949,56 @@ class PlayerModels {
     if (char.isKicking) return;
 
     if (isMoving) {
-      const runFreq = isSprinting ? 14 : 9;
+      const runFreq = isSprinting ? 14 : 9.5;
       char.runCycle = (char.runCycle || 0) + dt * runFreq;
-      const swing = Math.sin(char.runCycle) * (isSprinting ? 0.85 : 0.55);
+      const amp = isSprinting ? 0.88 : 0.58;
+      const swing = Math.sin(char.runCycle) * amp;
 
       char.leftLegGroup.rotation.x = swing;
       char.rightLegGroup.rotation.x = -swing;
 
+      // Dizler geri salınımda doğal bükülür
+      if (char.leftLegGroup.kneeGroup) {
+        char.leftLegGroup.kneeGroup.rotation.x = Math.max(0.08, Math.sin(char.runCycle) * (isSprinting ? 1.15 : 0.75));
+      }
+      if (char.rightLegGroup.kneeGroup) {
+        char.rightLegGroup.kneeGroup.rotation.x = Math.max(0.08, -Math.sin(char.runCycle) * (isSprinting ? 1.15 : 0.75));
+      }
+
       if (char.leftArmGroup && char.rightArmGroup) {
-        char.leftArmGroup.rotation.x = -swing * 0.75;
-        char.rightArmGroup.rotation.x = swing * 0.75;
+        char.leftArmGroup.rotation.x = -swing * 0.85;
+        char.rightArmGroup.rotation.x = swing * 0.85;
+        const elbowFlex = isSprinting ? -1.05 : -0.72;
+        if (char.leftArmGroup.elbowGroup) char.leftArmGroup.elbowGroup.rotation.x = elbowFlex;
+        if (char.rightArmGroup.elbowGroup) char.rightArmGroup.elbowGroup.rotation.x = elbowFlex;
+      }
+
+      // Gövde öne sprint eğimi, omuz rotasyonu & dikey koşu sekmesi
+      if (char.visualGroup) {
+        const leanTarget = isSprinting ? 0.20 : 0.10;
+        char.visualGroup.rotation.x = THREE.MathUtils.lerp(char.visualGroup.rotation.x, leanTarget, 0.22);
+        char.visualGroup.position.y = Math.abs(Math.sin(char.runCycle)) * (isSprinting ? 0.065 : 0.032);
+      }
+      if (char.torso) {
+        char.torso.rotation.y = swing * 0.16;
       }
     } else {
-      char.leftLegGroup.rotation.x = THREE.MathUtils.lerp(char.leftLegGroup.rotation.x, 0, 0.2);
-      char.rightLegGroup.rotation.x = THREE.MathUtils.lerp(char.rightLegGroup.rotation.x, 0, 0.2);
+      char.leftLegGroup.rotation.x = THREE.MathUtils.lerp(char.leftLegGroup.rotation.x, 0, 0.22);
+      char.rightLegGroup.rotation.x = THREE.MathUtils.lerp(char.rightLegGroup.rotation.x, 0, 0.22);
+      if (char.leftLegGroup.kneeGroup) char.leftLegGroup.kneeGroup.rotation.x = THREE.MathUtils.lerp(char.leftLegGroup.kneeGroup.rotation.x, 0.04, 0.22);
+      if (char.rightLegGroup.kneeGroup) char.rightLegGroup.kneeGroup.rotation.x = THREE.MathUtils.lerp(char.rightLegGroup.kneeGroup.rotation.x, 0.04, 0.22);
       if (char.leftArmGroup && char.rightArmGroup) {
-        char.leftArmGroup.rotation.x = THREE.MathUtils.lerp(char.leftArmGroup.rotation.x, 0, 0.2);
-        char.rightArmGroup.rotation.x = THREE.MathUtils.lerp(char.rightArmGroup.rotation.x, 0, 0.2);
+        char.leftArmGroup.rotation.x = THREE.MathUtils.lerp(char.leftArmGroup.rotation.x, 0, 0.22);
+        char.rightArmGroup.rotation.x = THREE.MathUtils.lerp(char.rightArmGroup.rotation.x, 0, 0.22);
+        if (char.leftArmGroup.elbowGroup) char.leftArmGroup.elbowGroup.rotation.x = THREE.MathUtils.lerp(char.leftArmGroup.elbowGroup.rotation.x, -0.18, 0.2);
+        if (char.rightArmGroup.elbowGroup) char.rightArmGroup.elbowGroup.rotation.x = THREE.MathUtils.lerp(char.rightArmGroup.elbowGroup.rotation.x, -0.18, 0.2);
+      }
+      if (char.visualGroup) {
+        char.visualGroup.rotation.x = THREE.MathUtils.lerp(char.visualGroup.rotation.x, 0, 0.22);
+        char.visualGroup.position.y = THREE.MathUtils.lerp(char.visualGroup.position.y, 0, 0.22);
+      }
+      if (char.torso) {
+        char.torso.rotation.y = THREE.MathUtils.lerp(char.torso.rotation.y, 0, 0.22);
       }
     }
   }
@@ -1665,12 +2038,12 @@ class PlayerModels {
     shorts.castShadow = true;
     visualGroup.add(shorts);
 
-    const lLeg = this.createAthleticLeg(true, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xe74c3c);
-    const rLeg = this.createAthleticLeg(false, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xe74c3c);
+    const lLeg = this.createAthleticLeg(true, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xe74c3c, 'boot_copa', 0xffffff);
+    const rLeg = this.createAthleticLeg(false, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xe74c3c, 'boot_copa', 0xffffff);
     visualGroup.add(lLeg);
     visualGroup.add(rLeg);
 
-    const { leftArmGroup, rightArmGroup } = this.createAthleticArms(jerseyColorHex, false);
+    const { leftArmGroup, rightArmGroup } = this.createAthleticArms(jerseyColorHex, false, 0xe0ac69);
     visualGroup.add(leftArmGroup);
     visualGroup.add(rightArmGroup);
 

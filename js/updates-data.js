@@ -1,6 +1,52 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v23",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 16:42:08",
+    "title": "Eklemli 3D karakter anatomisi, kosarak gelip vurma ve gercekci kosu/sut fizikleri eklendi",
+    "summary": "2 dosya güncellendi (+573 / -186 satır).",
+    "highlights": [
+      "[Güncellendi] js/game.js (+24/-10) — İçerik düzenlemesi: const gpBallPos = (!this.isCoopMatch && this.ball) ? this.ball.position.clone() : nul...",
+      "[Güncellendi] js/player.js (+549/-176) — Eklenen/güncellenen fonksiyon/sınıflar: createAthleticLeg, createAthleticArms, spawnKickDust, triggerKickAnimation, triggerTrivelaAnimation"
+    ],
+    "stats": {
+      "filesChanged": 2,
+      "filesAdded": 0,
+      "filesModified": 2,
+      "filesDeleted": 0,
+      "linesAdded": 573,
+      "linesRemoved": 186
+    },
+    "files": [
+      {
+        "path": "js/game.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 24,
+        "removed": 10,
+        "details": [
+          "İçerik düzenlemesi: const gpBallPos = (!this.isCoopMatch && this.ball) ? this.ball.position.clone() : nul..."
+        ]
+      },
+      {
+        "path": "js/player.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 549,
+        "removed": 176,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: createAthleticLeg, createAthleticArms, spawnKickDust, triggerKickAnimation, triggerTrivelaAnimation"
+        ]
+      }
+    ]
+  },
+  {
     "version": "v22",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

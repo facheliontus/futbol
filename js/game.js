@@ -731,14 +731,15 @@ class Game {
       }, 200);
     };
 
+    const gpBallPos = (!this.isCoopMatch && this.ball) ? this.ball.position.clone() : null;
     if (kickCheck.type === 'volley') {
       this.playerModels.triggerVolleyAnimation(animCallback);
     } else if (kickCheck.type === 'header') {
       this.playerModels.triggerHeaderAnimation(animCallback);
     } else if (isTrivela) {
-      this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot);
+      this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot, gpBallPos);
     } else {
-      this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot);
+      this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot, gpBallPos);
     }
   }
 
@@ -794,7 +795,7 @@ class Game {
       if (this.currentScenario.type === 'freekick') {
         this.playerModels.triggerWallJump();
       }
-    });
+    }, null, 'R', ballPos);
   }
 
   // EN KISA AÇI ENTERPOLASYONU (360° dönme bugını önler)
@@ -1088,13 +1089,23 @@ class Game {
       pGroup.position.x = THREE.MathUtils.clamp(pGroup.position.x, -26, 26);
       pGroup.position.z = THREE.MathUtils.clamp(pGroup.position.z, 2.0, 42);
 
-      // Hareket yönüne doğru yumuşak ve en kısa yoldan dönüş
+      // Hareket yönüne doğru yumuşak ve en kısa yoldan dönüş + gövde yana yatış (momentum bank)
       const targetAngle = Math.atan2(moveX, moveZ);
+      let angleDelta = targetAngle - pGroup.rotation.y;
+      while (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
+      while (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
       pGroup.rotation.y = this.lerpAngle(pGroup.rotation.y, targetAngle, 0.25);
+      if (kicker.visualGroup) {
+        const bankTarget = THREE.MathUtils.clamp(-angleDelta * 0.22, -0.22, 0.22);
+        kicker.visualGroup.rotation.z = THREE.MathUtils.lerp(kicker.visualGroup.rotation.z, bankTarget, 0.2);
+      }
     } else if (!kicker.isKicking && !this.isSkillMoving) {
       if (this.ball) {
         const angleToGoal = Math.atan2(-pGroup.position.x, -pGroup.position.z);
         pGroup.rotation.y = this.lerpAngle(pGroup.rotation.y, angleToGoal, 0.10);
+      }
+      if (kicker.visualGroup) {
+        kicker.visualGroup.rotation.z = THREE.MathUtils.lerp(kicker.visualGroup.rotation.z, 0, 0.2);
       }
     }
 
@@ -1973,14 +1984,15 @@ class Game {
       }
     };
 
+    const strikeBallPos = (!this.isCoopMatch && this.ball) ? this.ball.position.clone() : null;
     if (kickCheck.type === 'volley') {
       this.playerModels.triggerVolleyAnimation(animCallback);
     } else if (kickCheck.type === 'header') {
       this.playerModels.triggerHeaderAnimation(animCallback);
     } else if (isTrivela) {
-      this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot);
+      this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot, strikeBallPos);
     } else {
-      this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot);
+      this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot, strikeBallPos);
     }
   }
 
@@ -1997,10 +2009,11 @@ class Game {
         this.playerModels.triggerGoalkeeperDive(data.targetX, data.targetY, 0, fDur * 0.95);
       }, 260);
     };
+    const strikeBallPos = this.ball ? this.ball.position.clone() : null;
     if (data.isTrivela) {
-      this.playerModels.triggerTrivelaAnimation(animCallback, null, data.foot || 'R');
+      this.playerModels.triggerTrivelaAnimation(animCallback, null, data.foot || 'R', strikeBallPos);
     } else {
-      this.playerModels.triggerKickAnimation(animCallback, null, data.foot || 'R');
+      this.playerModels.triggerKickAnimation(animCallback, null, data.foot || 'R', strikeBallPos);
     }
   }
 
@@ -2592,14 +2605,15 @@ class Game {
       }
     };
 
+    const gpBallPos = (!this.isCoopMatch && this.ball) ? this.ball.position.clone() : null;
     if (kickCheck.type === 'volley') {
       this.playerModels.triggerVolleyAnimation(animCallback);
     } else if (kickCheck.type === 'header') {
       this.playerModels.triggerHeaderAnimation(animCallback);
     } else if (isTrivela) {
-      this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot);
+      this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot, gpBallPos);
     } else {
-      this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot);
+      this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot, gpBallPos);
     }
   }
 
