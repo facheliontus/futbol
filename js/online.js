@@ -85,6 +85,39 @@ const COOP_SCENARIOS = [
   }
 ];
 
+// 5'Lİ FRİKİK TURNUVASI POZİSYONLARI (Her tur ikili olarak aynı pozisyondan kullanır)
+const FREEKICK_TOURNEY_SPOTS = [
+  { title: '1. TUR: 19m MERKEZ FRİKİK', distance: 19, spotX: 0.0, wall: 4 },
+  { title: '2. TUR: 22m SOL ÇAPRAZ FRİKİK', distance: 22, spotX: -4.2, wall: 4 },
+  { title: '3. TUR: 24m SAĞ ÇAPRAZ FRİKİK', distance: 24, spotX: 4.5, wall: 4 },
+  { title: '4. TUR: 27m UZAK FÜZE FRİKİĞİ', distance: 27, spotX: -1.8, wall: 5 },
+  { title: '5. TUR: 21m FİNAL FRİKİĞİ', distance: 21, spotX: 2.2, wall: 5 }
+];
+
+const ONLINE_MODES = {
+  coop: {
+    label: '🤝 2 KİŞİLİK EŞLİ HÜCUM (BOT KALECİ)',
+    shortTitle: '2 Kişilik Eşli Hücum',
+    badgeColor: '#00ff88',
+    maxRounds: 6,
+    next: 'duel'
+  },
+  duel: {
+    label: '🧤 1v1 DÜELLO (KALECİ & FORVET)',
+    shortTitle: '1v1 Düello',
+    badgeColor: '#00f2fe',
+    maxRounds: 5,
+    next: 'freekick'
+  },
+  freekick: {
+    label: "🎯 5'Lİ FRİKİK TURNUVASI (SIRA SIRA)",
+    shortTitle: "5'li Frikik Turnuvası",
+    badgeColor: '#ffd700',
+    maxRounds: 10,
+    next: 'coop'
+  }
+};
+
 // Güvenilir STUN + Açık TURN Sunucuları (Simetrik NAT & CGNAT aşımı için)
 const RTC_ICE_CONFIG = {
   iceServers: [
@@ -134,17 +167,20 @@ class OnlineManager {
     this.roomHeartbeatTimer = null;
     this.connectionWatchdogTimer = null;
 
-    // Oyun Modu: 'coop' (2 Kişilik Eşli Hücum) veya 'duel' (1v1)
+    // Oyun Modu: 'coop' (2 Kişilik Eşli Hücum), 'duel' (1v1) veya 'freekick' (5'li Frikik Turnuvası)
     this.gameMode = 'coop';
 
     // Online Maç Durumu
-    this.myRole = 'passer'; // coop için: 'passer'/'shooter', duel için: 'striker'/'goalkeeper'
+    this.myRole = 'passer'; // coop: 'passer'/'shooter', duel: 'striker'/'goalkeeper', freekick: 'shooter'/'spectator'
     this.localPlayerName = 'Oyuncu 1';
     this.remotePlayerName = 'Oyuncu 2';
     this.currentRound = 1;
     this.maxRounds = 6;
     this.score = { host: 0, guest: 0 };
     this.coopScore = { goals: 0, attempts: 0 };
+    this.freekickMaxPerPlayer = 5;
+    this.freekickHistory = { host: [], guest: [] };
+    this.turnResolved = false;
     this.game = null;
 
     this.checkUrlRoomParam();
@@ -240,16 +276,13 @@ class OnlineManager {
     this.isHost = true;
 
     // Seçili modu al
-    const duelCard = document.querySelector('.online-mode-card[data-mode="duel"]');
-    if (duelCard && duelCard.classList.contains('selected')) {
-      this.gameMode = 'duel';
-      this.myRole = 'striker';
-      this.maxRounds = 5;
-    } else {
-      this.gameMode = 'coop';
-      this.myRole = 'passer';
-      this.maxRounds = 6;
-    }
+    const selectedCard = document.querySelector('.online-mode-card.selected');
+    const chosenMode = (selectedCard && ONLINE_MODES[selectedCard.getAttribute('data-mode')])
+      ? selectedCard.getAttribute('data-mode')
+      : 'coop';
+    this.gameMode = chosenMode;
+    this.maxRounds = ONLINE_MODES[chosenMode].maxRounds;
+    this.myRole = (chosenMode === 'duel') ? 'striker' : (chosenMode === 'freekick' ? 'shooter' : 'passer');
 
     this.updateStatusText(`Oda oluşturuluyor: #${this.roomCode}...`, "waiting");
 
@@ -321,7 +354,7 @@ class OnlineManager {
           if (this.roomCode !== activeCode) return;
           this.peerReady = true;
           console.log('[Host] WebRTC Peer ID hazır:', id);
-          const modeName = (this.gameMode === 'coop') ? "2 Kişilik Eşli Hücum" : "1v1 Düello";
+          const modeName = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).shortTitle;
           this.updateStatusText(`[${modeName}] Oda Kodu #${activeCode} hazır! Arkadaşın bekleniyor...`, "waiting");
         });
 
@@ -476,8 +509,8 @@ class OnlineManager {
 
     if (hasValidFirebaseRoom) {
       this.remotePlayerName = roomData.hostName || 'Ev Sahibi';
-      this.gameMode = roomData.gameMode || 'coop';
-      this.maxRounds = (this.gameMode === 'coop') ? 6 : 5;
+      this.gameMode = ONLINE_MODES[roomData.gameMode] ? roomData.gameMode : 'coop';
+      this.maxRounds = ONLINE_MODES[this.gameMode].maxRounds;
       this.updateStatusText(`🟢 #${this.roomCode} (${this.remotePlayerName}) odasına bağlanılıyor...`, "waiting");
 
       // Odaya misafir olarak kayıt ol
@@ -725,7 +758,11 @@ class OnlineManager {
       payload.type === 'coop_shot' ||
       payload.type === 'coop_result' ||
       payload.type === 'coop_round_advance' ||
-      payload.type === 'coop_match_end'
+      payload.type === 'coop_match_end' ||
+      payload.type === 'freekick_shot' ||
+      payload.type === 'freekick_result' ||
+      payload.type === 'freekick_advance' ||
+      payload.type === 'freekick_end'
     );
 
     const shouldWriteFallback = this.firebaseRoomReady && this.transport === 'firebase' && payload.type !== 'coop_player_pos';
@@ -783,10 +820,10 @@ class OnlineManager {
     switch (data.type) {
       case 'handshake':
         this.remotePlayerName = data.name || this.remotePlayerName;
-        if (!this.isHost && data.gameMode) {
+        if (!this.isHost && data.gameMode && ONLINE_MODES[data.gameMode]) {
           const modeChanged = (this.gameMode !== data.gameMode);
           this.gameMode = data.gameMode;
-          this.maxRounds = (this.gameMode === 'coop') ? 6 : 5;
+          this.maxRounds = ONLINE_MODES[this.gameMode].maxRounds;
           if (this.isOnlineMatch && modeChanged) {
             this.updateModeToggleBtnUI();
             this.setupCurrentRound();
@@ -795,6 +832,7 @@ class OnlineManager {
         if (this.isOnlineMatch) {
           if (this.gameMode === 'coop') this.updateCoopScoreDisplay();
           else this.updateOnlineScoreDisplay();
+          if (this.gameMode === 'freekick') this.updateFreekickTrackerUI();
         }
         if (data.careerProfile && window.careerManager) {
           window.careerManager.addOrUpdateOnlinePeer(data.careerProfile);
@@ -899,6 +937,31 @@ class OnlineManager {
         if (data.coopScore) this.coopScore = data.coopScore;
         this.showCoopGameOverModal(this.coopScore);
         break;
+
+      case 'freekick_shot':
+        if (this.game && this.game.playOnlineFreekickShot) {
+          this.game.playOnlineFreekickShot(data);
+        }
+        break;
+
+      case 'freekick_result':
+        this.applyFreekickOutcome(data.outcome, data.shooterSide);
+        break;
+
+      case 'freekick_advance':
+        this.currentRound = data.round;
+        if (data.score) this.score = data.score;
+        if (data.history) this.freekickHistory = data.history;
+        this.setupCurrentRound();
+        break;
+
+      case 'freekick_end':
+        if (data.score) this.score = data.score;
+        if (data.history) this.freekickHistory = data.history;
+        this.updateOnlineScoreDisplay();
+        this.updateFreekickTrackerUI();
+        this.showFreekickGameOverModal(data.winner);
+        break;
     }
   }
 
@@ -912,7 +975,9 @@ class OnlineManager {
     this.currentRound = 1;
     this.score = { host: 0, guest: 0 };
     this.coopScore = { goals: 0, attempts: 0 };
-    this.maxRounds = (this.gameMode === 'coop') ? 6 : 5;
+    this.freekickHistory = { host: [], guest: [] };
+    this.turnResolved = false;
+    this.maxRounds = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).maxRounds;
 
     this.updateModeToggleBtnUI();
     this.setupCurrentRound();
@@ -923,6 +988,11 @@ class OnlineManager {
 
     if (this.gameMode === 'coop') {
       this.setupCoopCurrentRound();
+      return;
+    }
+
+    if (this.gameMode === 'freekick') {
+      this.setupFreekickCurrentRound();
       return;
     }
 
@@ -942,6 +1012,211 @@ class OnlineManager {
       this.game.career.player.position = isStriker ? 'ST' : 'GK';
     }
     this.game.setupScenario(scenario);
+  }
+
+  isMyFreekickTurn() {
+    if (!this.isOnlineMatch || this.gameMode !== 'freekick') return false;
+    const isHostTurn = (this.currentRound % 2 === 1);
+    return isHostTurn ? this.isHost : !this.isHost;
+  }
+
+  setupFreekickCurrentRound() {
+    this.turnResolved = false;
+    const isHostTurn = (this.currentRound % 2 === 1);
+    const isMyTurn = this.isMyFreekickTurn();
+    this.myRole = isMyTurn ? 'shooter' : 'spectator';
+
+    const pairIndex = Math.floor((this.currentRound - 1) / 2);
+    const isSuddenDeath = pairIndex >= this.freekickMaxPerPlayer;
+    const spot = FREEKICK_TOURNEY_SPOTS[pairIndex % FREEKICK_TOURNEY_SPOTS.length];
+    const shotNum = pairIndex + 1;
+    const activeName = isMyTurn ? this.localPlayerName : this.remotePlayerName;
+
+    const roundLabel = isSuddenDeath
+      ? `🔥 ALTIN FRİKİK #${shotNum}`
+      : `🎯 FRİKİK TURNUVASI (${shotNum}/${this.freekickMaxPerPlayer})`;
+
+    const scenario = {
+      type: 'freekick',
+      isOnlineFreekick: true,
+      spectatorMode: !isMyTurn,
+      shooterName: activeName,
+      title: `${roundLabel} — ${spot.title}`,
+      desc: isMyTurn
+        ? `Sıra SENDE (${shotNum}/${this.freekickMaxPerPlayer})! Barajın üstünden 90'a falsola!`
+        : `👀 Sıra ${activeName} oyuncusunda (${shotNum}/${this.freekickMaxPerPlayer})! Rakibin vuruşu izleniyor...`,
+      distance: spot.distance,
+      spotX: spot.spotX,
+      wall: spot.wall
+    };
+
+    if (this.game.career && this.game.career.player) {
+      this.game.career.player.position = 'ST';
+    }
+
+    this.updateOnlineHUD(scenario, isMyTurn ? '⚡ SIRA SENDE (ŞUTOR)' : `👀 İZLEYİCİ (${activeName})`);
+    this.game.setupScenario(scenario);
+    this.updateFreekickTrackerUI(isHostTurn ? 'host' : 'guest');
+  }
+
+  sendFreekickShot(shotData) {
+    if (!this.isOnlineMatch || this.gameMode !== 'freekick') return;
+    this.send({
+      type: 'freekick_shot',
+      ...shotData
+    });
+  }
+
+  reportFreekickOutcome(outcome) {
+    if (!this.isOnlineMatch || this.gameMode !== 'freekick') return;
+    if (!this.isMyFreekickTurn() || this.turnResolved) return;
+    this.turnResolved = true;
+
+    const shooterSide = (this.currentRound % 2 === 1) ? 'host' : 'guest';
+    this.send({
+      type: 'freekick_result',
+      outcome,
+      shooterSide
+    });
+    this.applyFreekickOutcome(outcome, shooterSide, true);
+  }
+
+  applyFreekickOutcome(outcome, shooterSide, isAuthoritative = false) {
+    if (outcome === 'goal') {
+      this.score[shooterSide] += 1;
+    }
+    if (!this.freekickHistory[shooterSide]) this.freekickHistory[shooterSide] = [];
+    this.freekickHistory[shooterSide].push(outcome);
+
+    this.updateOnlineScoreDisplay();
+    this.updateFreekickTrackerUI();
+
+    if (this.game) {
+      if (outcome === 'goal') {
+        this.game.showGoalBanner(`⚽ GOOOOL! (${shooterSide === 'host' ? (this.isHost ? this.localPlayerName : this.remotePlayerName) : (this.isHost ? this.remotePlayerName : this.localPlayerName)})`);
+        if (window.uiManager && this.isMyFreekickTurn()) window.uiManager.launchConfetti();
+      } else if (outcome === 'save') {
+        this.game.showGoalBanner('🧤 BOT KALECİ KURTARDI!');
+      } else {
+        this.game.showGoalBanner('❌ FRİKİK DIŞARI GİTTİ!');
+      }
+    }
+
+    if (!isAuthoritative) return;
+
+    setTimeout(() => {
+      const regularTotal = this.freekickMaxPerPlayer * 2;
+      const isPairComplete = (this.currentRound % 2 === 0);
+
+      if (this.currentRound >= regularTotal && isPairComplete && this.score.host !== this.score.guest) {
+        const winner = (this.score.host > this.score.guest) ? 'host' : 'guest';
+        this.send({
+          type: 'freekick_end',
+          winner,
+          score: this.score,
+          history: this.freekickHistory
+        });
+        this.showFreekickGameOverModal(winner);
+        return;
+      }
+
+      this.currentRound += 1;
+      if (this.currentRound === regularTotal + 1 && this.game) {
+        this.game.showGoalBanner('🔥 EŞİTLİK! ALTIN FRİKİK SERİSİ BAŞLADI!');
+      }
+
+      this.send({
+        type: 'freekick_advance',
+        round: this.currentRound,
+        score: this.score,
+        history: this.freekickHistory
+      });
+      this.setupCurrentRound();
+    }, 2300);
+  }
+
+  updateFreekickTrackerUI(activeSide = null) {
+    const el = document.getElementById('hud-freekick-tracker');
+    if (!el) return;
+    if (!this.isOnlineMatch || this.gameMode !== 'freekick') {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+
+    const hostName = this.isHost ? this.localPlayerName : this.remotePlayerName;
+    const guestName = this.isHost ? this.remotePlayerName : this.localPlayerName;
+    const totalSlots = Math.max(
+      this.freekickMaxPerPlayer,
+      this.freekickHistory.host.length + (activeSide === 'host' ? 1 : 0),
+      this.freekickHistory.guest.length + (activeSide === 'guest' ? 1 : 0)
+    );
+
+    const renderSlots = (arr, side) => {
+      let html = '';
+      for (let i = 0; i < totalSlots; i++) {
+        const res = arr[i];
+        if (res === 'goal') {
+          html += '<span class="fk-slot goal" title="Gol">⚽</span>';
+        } else if (res === 'save') {
+          html += '<span class="fk-slot save" title="Kaleci Kurtardı">🧤</span>';
+        } else if (res === 'miss') {
+          html += '<span class="fk-slot miss" title="Kaçtı">❌</span>';
+        } else if (i === arr.length && activeSide === side) {
+          html += '<span class="fk-slot active" title="Sıradaki Vuruş">🎯</span>';
+        } else {
+          html += '<span class="fk-slot pending">·</span>';
+        }
+      }
+      return html;
+    };
+
+    const escape = (s) => String(s || '').replace(/[<>&"']/g, '');
+    el.innerHTML = `
+      <div class="fk-player-row ${activeSide === 'host' ? 'is-active' : ''}">
+        <span class="fk-player-name">${escape(hostName)}</span>
+        <span class="fk-slots">${renderSlots(this.freekickHistory.host, 'host')}</span>
+      </div>
+      <div class="fk-player-row ${activeSide === 'guest' ? 'is-active' : ''}">
+        <span class="fk-player-name">${escape(guestName)}</span>
+        <span class="fk-slots">${renderSlots(this.freekickHistory.guest, 'guest')}</span>
+      </div>
+    `;
+  }
+
+  showFreekickGameOverModal(winner) {
+    const isWinner = (winner === 'host' && this.isHost) || (winner === 'guest' && !this.isHost);
+    const modal = document.getElementById('online-result-modal');
+    const title = document.getElementById('online-result-title');
+    const text = document.getElementById('online-result-text');
+    const score = document.getElementById('online-result-score');
+
+    const formatIcons = (arr) => (arr || []).map((r) => (r === 'goal' ? '⚽' : (r === 'save' ? '🧤' : '❌'))).join(' ');
+    const hostName = this.isHost ? this.localPlayerName : this.remotePlayerName;
+    const guestName = this.isHost ? this.remotePlayerName : this.localPlayerName;
+
+    if (isWinner) {
+      title.innerText = "🏆 FRİKİK TURNUVASI ŞAMPİYONU SENSİN!";
+      title.style.color = "#ffd700";
+      if (window.uiManager) window.uiManager.launchConfetti();
+    } else {
+      title.innerText = "🥈 FRİKİK TURNUVASI BİTTİ!";
+      title.style.color = "#00f2fe";
+    }
+
+    if (score) score.innerText = `${this.score.host} - ${this.score.guest}`;
+    if (text) {
+      text.innerHTML =
+        `${isWinner ? `${this.remotePlayerName} karşısında frikik kupasını kaldırdın!` : `Kupayı ${this.remotePlayerName} kazandı!`}<br><br>` +
+        `<b>${hostName}:</b> ${formatIcons(this.freekickHistory.host)}<br>` +
+        `<b>${guestName}:</b> ${formatIcons(this.freekickHistory.guest)}`;
+    }
+    if (modal) modal.classList.remove('hidden');
+
+    const btnRematch = document.getElementById('btn-online-rematch');
+    if (btnRematch) {
+      btnRematch.onclick = () => window.location.reload();
+    }
   }
 
   setupCoopCurrentRound() {
@@ -1233,29 +1508,29 @@ class OnlineManager {
   // ==========================================================
   toggleGameMode() {
     if (!this.isOnlineMatch) return;
-    const nextMode = (this.gameMode === 'duel') ? 'coop' : 'duel';
+    const nextMode = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).next;
     this.switchGameMode(nextMode, true);
   }
 
   switchGameMode(newMode, broadcast = true) {
-    this.gameMode = newMode;
+    this.gameMode = ONLINE_MODES[newMode] ? newMode : 'coop';
     this.currentRound = 1;
     this.score = { host: 0, guest: 0 };
     this.coopScore = { goals: 0, attempts: 0 };
-    this.maxRounds = (this.gameMode === 'coop') ? 6 : 5;
+    this.freekickHistory = { host: [], guest: [] };
+    this.turnResolved = false;
+    this.maxRounds = ONLINE_MODES[this.gameMode].maxRounds;
 
     this.updateModeToggleBtnUI();
 
     if (broadcast) {
       this.send({
         type: 'switch_mode',
-        mode: newMode
+        mode: this.gameMode
       });
     }
 
-    const modeTitle = (newMode === 'coop') 
-      ? "🤝 2 KİŞİLİK EŞLİ HÜCUM (BOT KALECİYE KARŞI)" 
-      : "🧤 1v1 DÜELLO (FORVET VS KALECİ)";
+    const modeTitle = ONLINE_MODES[this.gameMode].label;
 
     if (this.game) {
       this.game.showGoalBanner("🎮 MOD: " + modeTitle);
@@ -1273,19 +1548,15 @@ class OnlineManager {
     }
 
     btnToggle.style.display = 'inline-flex';
-    if (this.gameMode === 'coop') {
-      btnToggle.innerHTML = `🔄 MODU DEĞİŞTİR: 🧤 1v1 DÜELLO`;
-      btnToggle.title = "Tıkla ve 1v1 Düello Moduna Geç (Forvet vs Kaleci)";
-      btnToggle.className = "hud-btn online-mode-toggle-btn coop-active";
-    } else {
-      btnToggle.innerHTML = `🔄 MODU DEĞİŞTİR: 🤝 2 KİŞİLİK EŞLİ HÜCUM`;
-      btnToggle.title = "Tıkla ve 2 Kişilik Eşli Hücum Moduna Geç (Bot Kaleciye Karşı)";
-      btnToggle.className = "hud-btn online-mode-toggle-btn duel-active";
-    }
+    const nextMode = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).next;
+    const nextMeta = ONLINE_MODES[nextMode];
+    btnToggle.innerHTML = `🔄 MODU DEĞİŞTİR: ${nextMeta.shortTitle.toUpperCase()}`;
+    btnToggle.title = `Tıkla ve ${nextMeta.label} Moduna Geç`;
+    btnToggle.className = `hud-btn online-mode-toggle-btn ${this.gameMode === 'coop' ? 'coop-active' : 'duel-active'}`;
   }
 
   toggleHostLobbyMode() {
-    this.gameMode = (this.gameMode === 'duel') ? 'coop' : 'duel';
+    this.gameMode = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).next;
     this.updateHostWaitingModeUI();
     const modeCards = document.querySelectorAll('.online-mode-card');
     modeCards.forEach(c => {
@@ -1308,13 +1579,9 @@ class OnlineManager {
   updateHostWaitingModeUI() {
     const badge = document.getElementById('host-waiting-mode-badge');
     if (badge) {
-      if (this.gameMode === 'coop') {
-        badge.innerHTML = "🤝 2 KİŞİLİK EŞLİ HÜCUM (BOT KALECİ)";
-        badge.style.color = "#00ff88";
-      } else {
-        badge.innerHTML = "🧤 1v1 DÜELLO (KALECİ & FORVET)";
-        badge.style.color = "#00f2fe";
-      }
+      const meta = ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop;
+      badge.innerHTML = meta.label;
+      badge.style.color = meta.badgeColor;
     }
   }
 
@@ -1329,7 +1596,7 @@ class OnlineManager {
     if (initBox) initBox.classList.add('hidden');
 
     this.updateHostWaitingModeUI();
-    const modeName = (this.gameMode === 'coop') ? "2 Kişilik Eşli Hücum" : "1v1 Düello";
+    const modeName = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).shortTitle;
     this.updateStatusText(`[${modeName}] Oda Kodu #${code} hazır! Arkadaşın bekleniyor...`, "waiting");
 
     const shareUrl = `${window.location.origin}${window.location.pathname}?room=${code}`;

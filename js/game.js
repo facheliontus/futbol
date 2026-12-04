@@ -189,8 +189,10 @@ class Game {
 
   // KALECİ Mİ KONTROLÜ (Kariyer veya Online 1v1)
   isHumanGoalkeeper() {
+    if (window.onlineManager && window.onlineManager.isOnlineMatch) {
+      return window.onlineManager.gameMode === 'duel' && window.onlineManager.myRole === 'goalkeeper';
+    }
     if (this.career && this.career.player && this.career.player.position === 'GK') return true;
-    if (window.onlineManager && window.onlineManager.isOnlineMatch && window.onlineManager.myRole === 'goalkeeper') return true;
     return false;
   }
 
@@ -372,11 +374,17 @@ class Game {
     this.updateCoopActionModeUI();
     this.updateMobileControlsVisibility();
     this.currentScenario = scenario;
-    this.shotCooldown = false;
+    this.shotCooldown = Boolean(scenario && scenario.spectatorMode);
     clearTimeout(this.shotSafetyTimer);
     this.timeScale = 1.0;
 
+    const fkTracker = document.getElementById('hud-freekick-tracker');
+    if (fkTracker && !scenario.isOnlineFreekick) {
+      fkTracker.classList.add('hidden');
+    }
+
     this.playerModels.clearAll();
+    this.clearAimLine();
 
     const isGK = this.isHumanGoalkeeper();
     const club = this.career.getCurrentClub();
@@ -467,13 +475,16 @@ class Game {
       this.playerModels.clearDefenders();
 
       // Oyuncumuz seçilen vuruş ayağına göre topun sol-arka ya da sağ-arkasında durur
+      const isSpectator = Boolean(scenario.spectatorMode);
       const footOffsetX = (this.currentFoot === 'R') ? -0.65 : 0.65;
       const kickerPos = new THREE.Vector3(spotX + footOffsetX, 0.11, distance + 1.85);
+      const kickerColor = isSpectator ? 0xe74c3c : clubColor;
+      const kickerName = isSpectator ? (scenario.shooterName || 'RAKİP') : (this.career.player.name || 'STAR');
       this.playerModels.createKicker(
         kickerPos,
-        clubColor,
-        this.career.player.jerseyNumber || 10,
-        this.career.player.name || 'STAR',
+        kickerColor,
+        isSpectator ? 9 : (this.career.player.jerseyNumber || 10),
+        kickerName,
         this.currentFoot,
         cosmetics
       );
@@ -486,8 +497,11 @@ class Game {
         this.playerModels.createWall(new THREE.Vector3(wallX, 0.11, wallZ), wallCount, 0x34495e, ballPos);
       }
 
-      this.hasBallPossession = true;
+      this.hasBallPossession = !isSpectator;
       this.setCameraBehindBall();
+      if (isSpectator) {
+        this.showGoalBanner(`👀 ${kickerName} FRİKİK KULLANIYOR...`);
+      }
 
       if (this.gkReticleGroup) {
         this.gkReticleGroup.visible = false;
@@ -528,6 +542,9 @@ class Game {
     this.cameraYaw = 0;
     this.cameraPitch = 0.24;
     this.cameraDistance = 7.4;
+
+    const fkTracker = document.getElementById('hud-freekick-tracker');
+    if (fkTracker) fkTracker.classList.add('hidden');
 
     this.playerModels.clearAll();
     this.clearAimLine();
@@ -1903,7 +1920,11 @@ class Game {
     clearTimeout(this.shotSafetyTimer);
     this.shotSafetyTimer = setTimeout(() => {
       if (this.shotCooldown) {
-        this.advanceScenarioAfterDelay(400);
+        if (this.currentScenario && this.currentScenario.isOnlineFreekick && window.onlineManager) {
+          window.onlineManager.reportFreekickOutcome('miss');
+        } else {
+          this.advanceScenarioAfterDelay(400);
+        }
       }
     }, 4200);
 
@@ -1911,16 +1932,33 @@ class Game {
       this.ball.shoot(dirX, dirY, power, curl, isTrivela, this.currentFoot, this.shotType);
       this.updateSpeedHUD(power);
 
+      const flightDuration = (this.currentScenario ? this.currentScenario.distance : 20) / power;
+      const isOnlineFK = Boolean(this.currentScenario && this.currentScenario.isOnlineFreekick);
+
       if (window.onlineManager && window.onlineManager.isOnlineMatch) {
-        window.onlineManager.sendShot(dirX, dirY, power, curl, isTrivela, this.currentFoot, this.shotType);
+        if (isOnlineFK) {
+          window.onlineManager.sendFreekickShot({
+            dirX,
+            dirY,
+            power,
+            curl,
+            isTrivela,
+            foot: this.currentFoot,
+            shotType: this.shotType,
+            targetX,
+            targetY,
+            flightDuration
+          });
+        } else {
+          window.onlineManager.sendShot(dirX, dirY, power, curl, isTrivela, this.currentFoot, this.shotType);
+        }
       }
 
       if (this.currentScenario && this.currentScenario.type === 'freekick') {
         this.playerModels.triggerWallJump();
       }
 
-      if (!window.onlineManager || !window.onlineManager.isOnlineMatch) {
-        const flightDuration = (this.currentScenario ? this.currentScenario.distance : 20) / power;
+      if (!window.onlineManager || !window.onlineManager.isOnlineMatch || isOnlineFK) {
         setTimeout(() => {
           this.playerModels.triggerGoalkeeperDive(targetX, targetY, 0, flightDuration * 0.95);
         }, 260);
@@ -1935,6 +1973,26 @@ class Game {
       this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot);
     } else {
       this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot);
+    }
+  }
+
+  // ONLINE 5'Lİ FRİKİK TURNUVASI: RAKİBİN ŞUTUNU İZLEYİCİ EKRANINDA OYNAT
+  playOnlineFreekickShot(data) {
+    if (!this.ball || !this.playerModels) return;
+    this.shotCooldown = true;
+    const animCallback = () => {
+      this.ball.shoot(data.dirX, data.dirY, data.power, data.curl, data.isTrivela, data.foot || 'R', data.shotType || 'curve');
+      this.updateSpeedHUD(data.power);
+      this.playerModels.triggerWallJump();
+      const fDur = data.flightDuration || ((this.currentScenario ? this.currentScenario.distance : 22) / (data.power || 26));
+      setTimeout(() => {
+        this.playerModels.triggerGoalkeeperDive(data.targetX, data.targetY, 0, fDur * 0.95);
+      }, 260);
+    };
+    if (data.isTrivela) {
+      this.playerModels.triggerTrivelaAnimation(animCallback, null, data.foot || 'R');
+    } else {
+      this.playerModels.triggerKickAnimation(animCallback, null, data.foot || 'R');
     }
   }
 
@@ -2115,7 +2173,9 @@ class Game {
     // Online Maç Bildirimi
     if (window.onlineManager && window.onlineManager.isOnlineMatch) {
       this.showGoalBanner("GOOOOOL! HARİKA VURUŞ!");
-      if (this.isCoopMatch) {
+      if (window.onlineManager.gameMode === 'freekick') {
+        window.onlineManager.reportFreekickOutcome('goal');
+      } else if (this.isCoopMatch) {
         window.onlineManager.reportCoopOutcome('goal');
       } else {
         window.onlineManager.reportOutcome('goal');
@@ -2152,7 +2212,9 @@ class Game {
     clearTimeout(this.shotSafetyTimer);
     if (window.onlineManager && window.onlineManager.isOnlineMatch) {
       this.showGoalBanner("BOT KALECİ ÇIKARDI! HARİKA REFLEKS!");
-      if (this.isCoopMatch) {
+      if (window.onlineManager.gameMode === 'freekick') {
+        window.onlineManager.reportFreekickOutcome('save');
+      } else if (this.isCoopMatch) {
         window.onlineManager.reportCoopOutcome('save');
       } else {
         window.onlineManager.reportOutcome('save');
@@ -2192,7 +2254,9 @@ class Game {
     clearTimeout(this.shotSafetyTimer);
     if (window.onlineManager && window.onlineManager.isOnlineMatch) {
       this.showGoalBanner("POZİSYON TAMAMLANDI!");
-      if (this.isCoopMatch) {
+      if (window.onlineManager.gameMode === 'freekick') {
+        window.onlineManager.reportFreekickOutcome('miss');
+      } else if (this.isCoopMatch) {
         window.onlineManager.reportCoopOutcome('miss');
       } else {
         window.onlineManager.reportOutcome('miss');
@@ -2209,7 +2273,9 @@ class Game {
     clearTimeout(this.shotSafetyTimer);
     if (window.onlineManager && window.onlineManager.isOnlineMatch) {
       this.showGoalBanner("TOP DIŞARIDA! AUT!");
-      if (this.isCoopMatch) {
+      if (window.onlineManager.gameMode === 'freekick') {
+        window.onlineManager.reportFreekickOutcome('miss');
+      } else if (this.isCoopMatch) {
         window.onlineManager.reportCoopOutcome('miss');
       } else {
         window.onlineManager.reportOutcome('miss');
@@ -2473,7 +2539,11 @@ class Game {
     clearTimeout(this.shotSafetyTimer);
     this.shotSafetyTimer = setTimeout(() => {
       if (this.shotCooldown) {
-        this.advanceScenarioAfterDelay(400);
+        if (this.currentScenario && this.currentScenario.isOnlineFreekick && window.onlineManager) {
+          window.onlineManager.reportFreekickOutcome('miss');
+        } else {
+          this.advanceScenarioAfterDelay(400);
+        }
       }
     }, 4200);
 
@@ -2481,16 +2551,33 @@ class Game {
       this.ball.shoot(dirX, dirY, power, curl, isTrivela, this.currentFoot, this.shotType);
       this.updateSpeedHUD(power);
 
+      const flightDuration = (this.currentScenario ? this.currentScenario.distance : 20) / power;
+      const isOnlineFK = Boolean(this.currentScenario && this.currentScenario.isOnlineFreekick);
+
       if (window.onlineManager && window.onlineManager.isOnlineMatch) {
-        window.onlineManager.sendShot(dirX, dirY, power, curl, isTrivela, this.currentFoot, this.shotType);
+        if (isOnlineFK) {
+          window.onlineManager.sendFreekickShot({
+            dirX,
+            dirY,
+            power,
+            curl,
+            isTrivela,
+            foot: this.currentFoot,
+            shotType: this.shotType,
+            targetX,
+            targetY,
+            flightDuration
+          });
+        } else {
+          window.onlineManager.sendShot(dirX, dirY, power, curl, isTrivela, this.currentFoot, this.shotType);
+        }
       }
 
       if (this.currentScenario && this.currentScenario.type === 'freekick') {
         this.playerModels.triggerWallJump();
       }
 
-      if (!window.onlineManager || !window.onlineManager.isOnlineMatch) {
-        const flightDuration = (this.currentScenario ? this.currentScenario.distance : 20) / power;
+      if (!window.onlineManager || !window.onlineManager.isOnlineMatch || isOnlineFK) {
         setTimeout(() => {
           this.playerModels.triggerGoalkeeperDive(targetX, targetY, 0, flightDuration * 0.95);
         }, 260);

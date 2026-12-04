@@ -1,6 +1,78 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v18",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 15:03:43",
+    "title": "Sira sira 5 atisli Online Frikik Turnuvasi modu ve canli skor seridi eklendi",
+    "summary": "4 dosya güncellendi (+500 / -67 satır).",
+    "highlights": [
+      "[Güncellendi] index.html (+9/-3) — Eklenen/güncellenen arayüz öğeleri: #hud-freekick-tracker",
+      "[Güncellendi] js/game.js (+105/-18) — Eklenen/güncellenen fonksiyon/sınıflar: playOnlineFreekickShot",
+      "[Güncellendi] js/online.js (+311/-44) — Eklenen/güncellenen fonksiyon/sınıflar: isMyFreekickTurn, setupFreekickCurrentRound, sendFreekickShot, reportFreekickOutcome, applyFreekickOutcome, updateFreekickTrackerUI",
+      "[Güncellendi] style.css (+75/-2) — Yeni/güncel stil sınıfları: .online-mode-grid, .fk-tracker, .fk-tracker.hidden, .fk-player-row, .fk-player-name, .fk-player-row.is-active .fk-player-name"
+    ],
+    "stats": {
+      "filesChanged": 4,
+      "filesAdded": 0,
+      "filesModified": 4,
+      "filesDeleted": 0,
+      "linesAdded": 500,
+      "linesRemoved": 67
+    },
+    "files": [
+      {
+        "path": "index.html",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Arayüz (HTML)",
+        "added": 9,
+        "removed": 3,
+        "details": [
+          "Eklenen/güncellenen arayüz öğeleri: #hud-freekick-tracker"
+        ]
+      },
+      {
+        "path": "js/game.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 105,
+        "removed": 18,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: playOnlineFreekickShot"
+        ]
+      },
+      {
+        "path": "js/online.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 311,
+        "removed": 44,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: isMyFreekickTurn, setupFreekickCurrentRound, sendFreekickShot, reportFreekickOutcome, applyFreekickOutcome, updateFreekickTrackerUI"
+        ]
+      },
+      {
+        "path": "style.css",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Tasarım & Stil (CSS)",
+        "added": 75,
+        "removed": 2,
+        "details": [
+          "Yeni/güncel stil sınıfları: .online-mode-grid, .fk-tracker, .fk-tracker.hidden, .fk-player-row, .fk-player-name, .fk-player-row.is-active .fk-player-name"
+        ]
+      }
+    ]
+  },
+  {
     "version": "v17",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

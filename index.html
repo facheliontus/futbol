@@ -95,6 +95,7 @@
         <div class="scenario-badge">
           <h4 id="hud-scenario-title">24 Metre Serbest Vuruş</h4>
           <p id="hud-scenario-desc">Barajın üstünden kalenin 90'ına falsolu şut çek!</p>
+          <div id="hud-freekick-tracker" class="fk-tracker hidden"></div>
         </div>
 
         <!-- İnteraktif Kavis, Ayak, Trivela & Kamera Kontrolü -->
@@ -297,12 +298,12 @@
 
   <!-- MODAL 5: ONLINE ÇOK OYUNCULU ODA SİSTEMİ -->
   <div id="online-modal" class="modal-overlay hidden">
-    <div class="modal-container" style="max-width: 600px;">
+    <div class="modal-container" style="max-width: 720px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
         <h2 class="modal-title" style="margin-bottom: 0;">🌐 ONLINE ÇOK OYUNCULU</h2>
         <button id="btn-close-online-modal" class="hud-btn" style="padding: 0.2rem 0.6rem;">✕</button>
       </div>
-      <p class="modal-subtitle">Arkadaşınla 1v1 kapış veya aynı takımda bot kaleciye karşı paslaşıp voleyle 90'a yapıştırın!</p>
+      <p class="modal-subtitle">Arkadaşınla 2 kişilik eşli hücum yap, 1v1 kalecili düelloya gir veya 5'li frikik turnuvasında kapış!</p>
 
       <div class="form-group">
         <label class="form-label" for="input-online-player-name">OYUNCU ADINIZ</label>
@@ -316,12 +317,17 @@
           <div class="online-mode-card selected" data-mode="coop">
             <div class="mode-icon">🤝</div>
             <div class="mode-title">2 KİŞİLİK EŞLİ HÜCUM</div>
-            <div class="mode-desc">Bot Kaleciye Karşı! Biri orta/pas açar, diğeri voleyle 90'a yapıştırır!</div>
+            <div class="mode-desc">Bot Kaleciye Karşı! Biri pas/orta açar, diğeri voleyle 90'a yapıştırır!</div>
           </div>
           <div class="online-mode-card" data-mode="duel">
             <div class="mode-icon">🧤</div>
             <div class="mode-title">1v1 DÜELLO</div>
             <div class="mode-desc">Biri şut çeker, diğeri kaleyi korur! Her tur roller değişir.</div>
+          </div>
+          <div class="online-mode-card" data-mode="freekick">
+            <div class="mode-icon">🎯</div>
+            <div class="mode-title">5'Lİ FRİKİK TURNUVASI</div>
+            <div class="mode-desc">Sıra sıra 5'er frikik çekin! Bot kaleci ve baraja karşı en çok atan kupayı alır.</div>
           </div>
         </div>
       </div>
@@ -553,9 +559,9 @@
   <script src="js/stadium.js?v=fc_2026_v14_gk_coop"></script>
   <script src="js/player.js?v=fc_2026_v17_mx8xgskz"></script>
   <script src="js/physics.js?v=fc_2026_v17_mx8xgskz"></script>
-  <script src="js/online.js?v=fc_2026_v17_mx8xgskz"></script>
-  <script src="js/game.js?v=fc_2026_v17_mx8xgskz"></script>
-  <script src="js/updates-data.js?v=fc_2026_v17_mx8xgskz"></script>
+  <script src="js/online.js?v=fc_2026_v18_mx8xqkk6"></script>
+  <script src="js/game.js?v=fc_2026_v18_mx8xqkk6"></script>
+  <script src="js/updates-data.js?v=fc_2026_v18_mx8xqkk6"></script>
   <script src="js/ui.js?v=fc_2026_v15_mx8wosvw"></script>
 
   <!-- Başlatıcı -->
