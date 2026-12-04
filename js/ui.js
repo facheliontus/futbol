@@ -199,7 +199,7 @@ class UIManager {
           this.career.player.name = cleanName;
           this.career.saveProfile();
           this.updatePlayerHUD();
-          this.career.syncWithGlobalCloud();
+          this.career.syncWithGlobalCloud(true);
         }
       } else {
         this.career.createProfile(cleanName, 'ST', 10, 'anadolu', 'R');

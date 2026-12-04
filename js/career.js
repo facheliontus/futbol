@@ -923,11 +923,9 @@ class CareerManager {
       totalRating: 0
     };
     this.history = [];
+    this._lastCloudSyncAt = 0;
     this.loadProfile();
     this.initFirebaseLiveStream();
-    if (this.player) {
-      setTimeout(() => this.syncWithGlobalCloud(), 400);
-    }
   }
 
   isValidPlayerEntry(p) {
@@ -1004,7 +1002,7 @@ class CareerManager {
     this.resetSeasonStats();
     this._attachSecurityWatchdog();
     this.saveProfile();
-    this.syncWithGlobalCloud();
+    this.syncWithGlobalCloud(true);
   }
 
   setPreferredFoot(foot) {
@@ -1091,11 +1089,19 @@ class CareerManager {
           }, 1200);
         }
 
-        // Eski bot önbelleğini temizle (Yalnızca gerçek oyuncular kalır)
+        // Yalnızca gerçek oyuncu önbelleğini koru, eski bot kayıtlarını temizle
         try {
-          localStorage.removeItem('fc_cached_cloud_players');
+          const cachedRaw = localStorage.getItem('fc_cached_cloud_players');
+          if (cachedRaw) {
+            const parsedCache = JSON.parse(cachedRaw);
+            this.cachedCloudPlayers = (Array.isArray(parsedCache) ? parsedCache : []).filter(p => this.isValidPlayerEntry(p));
+            localStorage.setItem('fc_cached_cloud_players', JSON.stringify(this.cachedCloudPlayers));
+          } else {
+            this.cachedCloudPlayers = [];
+          }
+        } catch (e) {
           this.cachedCloudPlayers = [];
-        } catch (e) {}
+        }
 
         this._attachSecurityWatchdog();
         this.syncWithGlobalCloud();
@@ -1489,8 +1495,13 @@ class CareerManager {
   // GERÇEK BULUT LİDERLİK TABLOSU SENKRONİZASYONU (GLOBAL CLOUD SYNC)
   // Sitedeki gerçek oyuncuları birleştirir, botları geriye atar!
   // ==========================================================
-  async syncWithGlobalCloud() {
+  async syncWithGlobalCloud(force = false) {
     if (!this.player) return;
+    const now = Date.now();
+    if (!force && this._lastCloudSyncAt && (now - this._lastCloudSyncAt) < 10000) {
+      return;
+    }
+    this._lastCloudSyncAt = now;
     try {
       const payload = {
         id: this.player.id,
@@ -1533,16 +1544,18 @@ class CareerManager {
 
       if (res && res.ok) {
         const json = await res.json().catch(() => null);
-        if (json && Array.isArray(json.players)) {
-          const validPlayers = json.players.filter(p => this.isValidPlayerEntry(p));
-          if (validPlayers.length > 0) {
-            this.cachedCloudPlayers = validPlayers;
-            try {
-              localStorage.setItem('fc_cached_cloud_players', JSON.stringify(validPlayers));
-            } catch (e) {}
+        if (json && json.success && (json.cloudSaved || json.firebase)) {
+          if (Array.isArray(json.players)) {
+            const validPlayers = json.players.filter(p => this.isValidPlayerEntry(p));
+            if (validPlayers.length > 0) {
+              this.cachedCloudPlayers = validPlayers;
+              try {
+                localStorage.setItem('fc_cached_cloud_players', JSON.stringify(validPlayers));
+              } catch (e) {}
+            }
           }
+          return;
         }
-        return;
       }
 
       // 2. Doğrudan genel bulut nesnesine senkronize et (Cloud fallback)
@@ -1589,8 +1602,8 @@ class CareerManager {
   }
 
   async fetchGlobalLeaderboard(filter = 'money') {
-    // 1. Önce güncel profilimizi buluta yaz
-    await this.syncWithGlobalCloud();
+    // 1. Son 10 sn içinde eşitlenmediyse güncel profilimizi buluta yaz
+    await this.syncWithGlobalCloud(false);
 
     let cloudPlayers = [];
     try {
