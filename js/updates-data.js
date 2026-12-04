@@ -1,6 +1,39 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v16",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 14:46:27",
+    "title": "Online oda baglanti hatasi duzeltildi (Firebase 401 durumunda dogrudan PeerJS P2P)",
+    "summary": "1 dosya güncellendi (+164 / -71 satır).",
+    "highlights": [
+      "[Güncellendi] js/online.js (+164/-71) — Eklenen/güncellenen fonksiyon/sınıflar: createRoom"
+    ],
+    "stats": {
+      "filesChanged": 1,
+      "filesAdded": 0,
+      "filesModified": 1,
+      "filesDeleted": 0,
+      "linesAdded": 164,
+      "linesRemoved": 71
+    },
+    "files": [
+      {
+        "path": "js/online.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 164,
+        "removed": 71,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: createRoom"
+        ]
+      }
+    ]
+  },
+  {
     "version": "v15",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

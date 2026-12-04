@@ -124,6 +124,9 @@ class OnlineManager {
     this.playerId = 'pl_' + Math.random().toString(36).substr(2, 7);
     this.sendSeq = 0;
     this.lastReceivedSeq = {};
+    this.firebaseRoomReady = false;
+    this.peerReady = false;
+    this._createRetryCount = 0;
 
     this.hostRoomEventSource = null;
     this.channelEventSource = null;
@@ -204,7 +207,7 @@ class OnlineManager {
       this.peer = null;
     }
 
-    if (this.isHost && this.roomCode && this.firebaseDbUrl) {
+    if (this.isHost && this.roomCode && this.firebaseDbUrl && this.firebaseRoomReady) {
       const roomDelUrl = `${this.firebaseDbUrl}/rooms/${this.roomCode}.json`;
       if (isUnload && navigator.sendBeacon) {
         // Tarayıcı kapanırken odayı temizle
@@ -217,12 +220,17 @@ class OnlineManager {
     this.connected = false;
     this.isOnlineMatch = false;
     this.transport = 'none';
+    this.firebaseRoomReady = false;
+    this.peerReady = false;
   }
 
   // ==========================================================
   // 1. ODA OLUŞTUR (HOST)
   // ==========================================================
-  async createRoom(playerName) {
+  async createRoom(playerName, isRetry = false) {
+    if (!isRetry) {
+      this._createRetryCount = 0;
+    }
     this.cleanup();
 
     const p = window.careerManager && window.careerManager.player;
@@ -242,9 +250,9 @@ class OnlineManager {
       this.maxRounds = 6;
     }
 
-    this.updateStatusText(`Bulut odası oluşturuluyor: #${this.roomCode}...`, "waiting");
+    this.updateStatusText(`Oda oluşturuluyor: #${this.roomCode}...`, "waiting");
 
-    // 1. Firebase üzerinde odayı anında kaydet
+    // 1. Firebase üzerinde odayı kaydetmeyi dene (erişim varsa yedek/hibrit mod açılır)
     const roomPayload = {
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -256,60 +264,90 @@ class OnlineManager {
     };
 
     try {
-      await fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}.json`, {
+      const fbRes = await fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(roomPayload)
       });
-      console.log(`[Host] Firebase odası oluşturuldu: #${this.roomCode}`);
+      if (fbRes.ok) {
+        this.firebaseRoomReady = true;
+        console.log(`[Host] Firebase odası oluşturuldu: #${this.roomCode}`);
+      } else {
+        this.firebaseRoomReady = false;
+        console.warn(`[Host] Firebase yazma reddedildi (HTTP ${fbRes.status}), doğrudan WebRTC P2P modunda devam ediliyor.`);
+      }
     } catch (err) {
-      console.warn("[Host] Firebase oda açma uyarısı:", err);
+      this.firebaseRoomReady = false;
+      console.warn("[Host] Firebase oda açma uyarısı, doğrudan WebRTC P2P devrede:", err);
+    }
+
+    if (typeof Peer === 'undefined' && !this.firebaseRoomReady) {
+      this.updateStatusText("❌ Online bağlantı sunucularına ulaşılamadı! İnternetinizi kontrol edip tekrar deneyin.", "error");
+      return;
     }
 
     // UI'ı bekleme moduna geçir
     this.showHostWaitingUI(this.roomCode);
+    if (!this.firebaseRoomReady) {
+      this.updateStatusText(`⏳ Oda #${this.roomCode} P2P sunucuya bağlanıyor...`, "waiting");
+    }
 
-    // 2. Firebase SSE ile misafirin katılımını dinle (0ms bekleme)
-    this.listenToHostRoom(this.roomCode);
+    // 2. Firebase erişilebilir ise SSE + Heartbeat başlat
+    if (this.firebaseRoomReady) {
+      this.listenToHostRoom(this.roomCode);
+      this.roomHeartbeatTimer = setInterval(() => {
+        if (this.isHost && this.roomCode && this.firebaseRoomReady) {
+          fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/updatedAt.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Date.now())
+          }).catch(() => {});
+        }
+      }, 8000);
+    }
 
-    // 3. Kalp Atışı (Heartbeat) - Odanın aktif olduğunu Firebase'e bildir
-    this.roomHeartbeatTimer = setInterval(() => {
-      if (this.isHost && this.roomCode) {
-        fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/updatedAt.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(Date.now())
-        }).catch(() => {});
-      }
-    }, 8000);
-
-    // 4. Eşzamanlı WebRTC P2P Hazırlığı
+    // 3. WebRTC P2P Hazırlığı (PeerJS Cloud Signaling - Firebase kapalı olsa bile tam çalışır)
     if (typeof Peer !== 'undefined') {
       try {
         const peerId = this.getPeerIdFromCode(this.roomCode);
+        const activeCode = this.roomCode;
         this.peer = new Peer(peerId, {
           debug: 0,
           config: RTC_ICE_CONFIG
         });
 
         this.peer.on('open', (id) => {
+          if (this.roomCode !== activeCode) return;
+          this.peerReady = true;
           console.log('[Host] WebRTC Peer ID hazır:', id);
+          const modeName = (this.gameMode === 'coop') ? "2 Kişilik Eşli Hücum" : "1v1 Düello";
+          this.updateStatusText(`[${modeName}] Oda Kodu #${activeCode} hazır! Arkadaşın bekleniyor...`, "waiting");
         });
 
         this.peer.on('connection', (conn) => {
+          if (this.roomCode !== activeCode) return;
           console.log('[Host] WebRTC P2P bağlantısı geldi!');
           this.conn = conn;
           this.setupPeerConnectionHandlers();
         });
 
         this.peer.on('error', (err) => {
-          console.warn('[Host] WebRTC bildirim (Bulut aktarımı garanti devrede):', err.type || err);
-          if (err.type === 'unavailable-id') {
-            this.createRoom(playerName);
+          if (this.roomCode !== activeCode) return;
+          console.warn('[Host] WebRTC bildirim:', err.type || err);
+          if (err.type === 'unavailable-id' && !this.connected && this._createRetryCount < 3) {
+            this._createRetryCount += 1;
+            this.createRoom(playerName, true);
+            return;
+          }
+          if (!this.firebaseRoomReady && !this.peerReady) {
+            this.updateStatusText(`❌ P2P oda sunucusuna bağlanılamadı (${err.type || 'ağ hatası'}). Tekrar deneyin.`, "error");
           }
         });
       } catch (err) {
-        console.warn('[Host] PeerJS başlatılamadı, bulut motoru çalışıyor:', err);
+        console.warn('[Host] PeerJS başlatılamadı:', err);
+        if (!this.firebaseRoomReady) {
+          this.updateStatusText("❌ Online P2P motoru başlatılamadı!", "error");
+        }
       }
     }
   }
@@ -401,55 +439,76 @@ class OnlineManager {
 
     this.updateStatusText(`🔍 #${this.roomCode} kodlu oda aranıyor...`, "waiting");
 
-    // 1. Odanın Firebase'de gerçekten var olup olmadığını KONTROL ET
+    // 1. Firebase odasını kontrol et (erişim varsa hızlı doğrulama + hibrit aktarım)
+    let firebaseOk = false;
     let roomData = null;
     try {
       const res = await fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}.json?t=${Date.now()}`);
-      roomData = await res.json();
+      if (res.ok) {
+        firebaseOk = true;
+        roomData = await res.json();
+      } else {
+        console.warn(`[Guest] Firebase oda sorgusu HTTP ${res.status}, doğrudan P2P bağlantısına geçiliyor.`);
+      }
     } catch (err) {
-      console.warn("[Guest] Oda sorgu hatası:", err);
+      console.warn("[Guest] Firebase oda sorgu hatası, doğrudan P2P bağlantısına geçiliyor:", err);
     }
 
-    // Oda yoksa veya 15 dakikadan eskiyse anında hata ver (Asla 'bağlanılıyor'da takılı kalmaz!)
-    if (!roomData || !roomData.hostId || (Date.now() - (roomData.updatedAt || roomData.createdAt) > 15 * 60 * 1000)) {
-      this.updateStatusText(`❌ #${this.roomCode} kodlu oda bulunamadı veya süresi doldu! Kodu kontrol edin.`, "error");
+    const hasValidFirebaseRoom = Boolean(
+      firebaseOk &&
+      roomData &&
+      roomData.hostId &&
+      (Date.now() - (roomData.updatedAt || roomData.createdAt) <= 15 * 60 * 1000)
+    );
+
+    if (firebaseOk && roomData && roomData.hostId && !hasValidFirebaseRoom) {
+      this.updateStatusText(`❌ #${this.roomCode} kodlu odanın süresi dolmuş! Yeni oda kurun.`, "error");
       return;
     }
 
-    // Oda doluysa
-    if (roomData.status === 'in_game' && roomData.guestId && roomData.guestId !== this.playerId) {
+    if (hasValidFirebaseRoom && roomData.status === 'in_game' && roomData.guestId && roomData.guestId !== this.playerId) {
       this.updateStatusText(`⚠️ #${this.roomCode} numaralı odada şu an maç oynanıyor!`, "error");
       return;
     }
 
-    this.remotePlayerName = roomData.hostName || 'Ev Sahibi';
-    this.gameMode = roomData.gameMode || 'coop';
-    this.maxRounds = (this.gameMode === 'coop') ? 6 : 5;
+    this.firebaseRoomReady = hasValidFirebaseRoom;
 
-    this.updateStatusText(`🟢 #${this.roomCode} (${this.remotePlayerName}) odasına bağlanılıyor...`, "waiting");
+    if (hasValidFirebaseRoom) {
+      this.remotePlayerName = roomData.hostName || 'Ev Sahibi';
+      this.gameMode = roomData.gameMode || 'coop';
+      this.maxRounds = (this.gameMode === 'coop') ? 6 : 5;
+      this.updateStatusText(`🟢 #${this.roomCode} (${this.remotePlayerName}) odasına bağlanılıyor...`, "waiting");
 
-    // 2. Odaya misafir olarak kayıt ol
-    try {
-      await fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}.json`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          guestId: this.playerId,
-          guestName: this.localPlayerName,
-          status: 'matched',
-          updatedAt: Date.now()
-        })
-      });
-      console.log(`[Guest] Firebase odasına katılım bildirildi: #${this.roomCode}`);
-    } catch (err) {
-      console.warn("[Guest] Katılım kaydı hatası:", err);
+      // Odaya misafir olarak kayıt ol
+      try {
+        await fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            guestId: this.playerId,
+            guestName: this.localPlayerName,
+            status: 'matched',
+            updatedAt: Date.now()
+          })
+        });
+        console.log(`[Guest] Firebase odasına katılım bildirildi: #${this.roomCode}`);
+      } catch (err) {
+        console.warn("[Guest] Katılım kaydı hatası:", err);
+      }
+
+      // Firebase kanalını dinlemeye başla (Host mesajları)
+      this.listenToMessageChannel(this.roomCode, 'hostMsg');
+    } else {
+      if (typeof Peer === 'undefined') {
+        this.updateStatusText(`❌ #${this.roomCode} odasına ulaşılamadı (Online motoru yüklenemedi).`, "error");
+        return;
+      }
+      this.updateStatusText(`🔗 #${this.roomCode} odasına doğrudan P2P bağlanılıyor...`, "waiting");
     }
 
-    // 3. Firebase kanalını dinlemeye başla (Host mesajları)
-    this.listenToMessageChannel(this.roomCode, 'hostMsg');
-
-    // 4. WebRTC Doğrudan P2P Denemesi (0ms gecikme hedefi)
+    // WebRTC Doğrudan P2P Bağlantısı (Firebase kapalı olsa da tam çalışır)
     const targetPeerId = this.getPeerIdFromCode(this.roomCode);
+    const activeCode = this.roomCode;
     if (typeof Peer !== 'undefined') {
       try {
         this.peer = new Peer({
@@ -457,29 +516,54 @@ class OnlineManager {
           config: RTC_ICE_CONFIG
         });
 
-        this.peer.on('open', (myId) => {
+        this.peer.on('open', () => {
+          if (this.roomCode !== activeCode) return;
           console.log('[Guest] WebRTC Peer açıldı, bağlanılıyor:', targetPeerId);
           this.conn = this.peer.connect(targetPeerId, { reliable: true });
           this.setupPeerConnectionHandlers();
         });
 
         this.peer.on('error', (err) => {
-          console.warn('[Guest] WebRTC bildirim (Bulut aktarımı yedek devrede):', err.type || err);
+          if (this.roomCode !== activeCode) return;
+          console.warn('[Guest] WebRTC bildirim:', err.type || err);
+          if (!this.firebaseRoomReady && !this.connected) {
+            if (this.connectionWatchdogTimer) {
+              clearTimeout(this.connectionWatchdogTimer);
+              this.connectionWatchdogTimer = null;
+            }
+            if (err.type === 'peer-unavailable') {
+              this.updateStatusText(`❌ #${activeCode} kodlu oda bulunamadı veya ev sahibi odadan çıktı! Kodu kontrol edin.`, "error");
+            } else {
+              this.updateStatusText(`❌ Bağlantı hatası (${err.type || 'WebRTC'}). Kodu kontrol edip tekrar deneyin.`, "error");
+            }
+          }
         });
       } catch (err) {
         console.warn('[Guest] PeerJS başlatılamadı:', err);
+        if (!this.firebaseRoomReady) {
+          this.updateStatusText(`❌ P2P bağlantı başlatılamadı!`, "error");
+          return;
+        }
       }
     }
 
-    // 5. GARANTİ BAĞLANTI KONTROLÜ (WATCHDOG)
-    // Eğer WebRTC NAT/CGNAT/Firewall yüzünden 3.5 saniyede açılamazsa, ASLA BEKLETME:
-    // Doğrudan Firebase üzerinden maçı anında başlat!
-    this.connectionWatchdogTimer = setTimeout(() => {
-      if (!this.connected) {
-        console.log('[Guest] WebRTC doğrudan bağlantı gecikti. Firebase Kesintisiz Bulut Aktarımı ile maç başlatılıyor!');
-        this.onConnectionEstablished('firebase');
-      }
-    }, 3200);
+    // Bağlantı Zamanlayıcısı:
+    // - Firebase hazırsa 3.2 sn sonra bulut aktarımına düş
+    // - Sadece P2P modundaysak 12 sn içinde açılamazsa kullanıcıya net zaman aşımı bildir
+    if (this.firebaseRoomReady) {
+      this.connectionWatchdogTimer = setTimeout(() => {
+        if (!this.connected && this.roomCode === activeCode) {
+          console.log('[Guest] WebRTC doğrudan bağlantı gecikti. Firebase Kesintisiz Bulut Aktarımı ile maç başlatılıyor!');
+          this.onConnectionEstablished('firebase');
+        }
+      }, 3200);
+    } else {
+      this.connectionWatchdogTimer = setTimeout(() => {
+        if (!this.connected && this.roomCode === activeCode) {
+          this.updateStatusText(`❌ #${activeCode} odasına bağlanılamadı (zaman aşımı). Ev sahibinin odada beklediğinden emin olun.`, "error");
+        }
+      }, 12000);
+    }
   }
 
   // WebRTC P2P Bağlantı Olaylarını Dinle
@@ -643,8 +727,8 @@ class OnlineManager {
       payload.type === 'coop_match_end'
     );
 
-    const shouldWriteFallback = this.transport === 'firebase' && payload.type !== 'coop_player_pos';
-    if (this.transport === 'firebase' && payload.type === 'coop_player_pos') {
+    const shouldWriteFallback = this.firebaseRoomReady && this.transport === 'firebase' && payload.type !== 'coop_player_pos';
+    if (this.firebaseRoomReady && this.transport === 'firebase' && payload.type === 'coop_player_pos') {
       const channelName = this.isHost ? 'hostMsg' : 'guestMsg';
       fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/channel/${channelName}/state.json`, {
         method: 'PUT',
@@ -652,7 +736,7 @@ class OnlineManager {
         body: JSON.stringify(fullPayload)
       }).catch(err => console.warn("Firebase konum iletim uyarısı:", err));
     }
-    if (isCritical || shouldWriteFallback) {
+    if (this.firebaseRoomReady && (isCritical || shouldWriteFallback)) {
       const channelName = this.isHost ? 'hostMsg' : 'guestMsg';
       fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/channel/${channelName}/events.json`, {
         method: 'POST',
@@ -699,8 +783,17 @@ class OnlineManager {
       case 'handshake':
         this.remotePlayerName = data.name || this.remotePlayerName;
         if (!this.isHost && data.gameMode) {
+          const modeChanged = (this.gameMode !== data.gameMode);
           this.gameMode = data.gameMode;
           this.maxRounds = (this.gameMode === 'coop') ? 6 : 5;
+          if (this.isOnlineMatch && modeChanged) {
+            this.updateModeToggleBtnUI();
+            this.setupCurrentRound();
+          }
+        }
+        if (this.isOnlineMatch) {
+          if (this.gameMode === 'coop') this.updateCoopScoreDisplay();
+          else this.updateOnlineScoreDisplay();
         }
         if (data.careerProfile && window.careerManager) {
           window.careerManager.addOrUpdateOnlinePeer(data.careerProfile);
@@ -1202,7 +1295,7 @@ class OnlineManager {
       }
     });
 
-    if (this.isHost && this.roomCode) {
+    if (this.isHost && this.roomCode && this.firebaseRoomReady) {
       fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/gameMode.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
