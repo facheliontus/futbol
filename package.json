@@ -4,7 +4,10 @@
   "description": "3D Futbol Kariyer, Transfer ve Online 1v1 Düello Oyunu",
   "main": "index.html",
   "scripts": {
-    "start": "npx serve -p 3000 ."
+    "start": "npx serve -p 3000 .",
+    "build:web": "node scripts/prepare-mobile.js",
+    "cap:sync": "npm run build:web && cap sync android",
+    "android:open": "cap open android"
   },
   "keywords": [
     "threejs",
@@ -17,5 +20,18 @@
     "vercel"
   ],
   "author": "Antigravity",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "overrides": {
+    "tar": "^8.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

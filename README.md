@@ -48,3 +48,21 @@ Komutlarını çalıştırarak saniyeler içinde canlıya alabilirsiniz.
 
 - Windows kullanıcıları doğrudan `oyunu_baslat.bat` dosyasına çift tıklayabilir.
 - Veya `index.html` dosyasını doğrudan Chrome / Edge tarayıcısında açabilirsiniz.
+
+---
+
+## 📱 Android Uygulaması Oluşturma
+
+Proje Capacitor ile Android uygulaması olarak paketlenebilir. Android Studio ve Android SDK kurulu olmalıdır.
+
+```bash
+npm install
+npm run cap:sync
+npm run android:open
+```
+
+`android/` platform klasörü henüz oluşturulmamış yeni bir kopyada `npx cap add android` komutunu bir kez çalıştırın. Bu projede Android platformu zaten hazır.
+
+Android Studio'da **Run** ile USB üzerinden bağlı telefonda veya kurulu emülatörde çalıştırabilir, **Build > Build APK(s)** ile `android/app/build/outputs/apk/debug/app-debug.apk` dosyasını üretebilirsiniz. Oyun ekranı ve kariyer cihaz içinde çalışır; online oda ve çevrimiçi özellikler internet bağlantısı ister.
+
+Oyunun kaynak dosyalarını değiştirdikten sonra Android projesini güncellemek için `npm run cap:sync` komutunu çalıştırın.

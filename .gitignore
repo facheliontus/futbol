@@ -2,3 +2,7 @@ node_modules/
 .vercel/
 .DS_Store
 *.log
+www/
+android/.gradle/
+android/local.properties
+android/app/build/

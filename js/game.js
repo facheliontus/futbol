@@ -7,6 +7,7 @@ class Game {
     this.container = document.getElementById('game-canvas-container');
     this.width = window.innerWidth;
     this.height = window.innerHeight;
+    this.isMobileDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768;
 
     // Three.js Temelleri
     this.scene = null;
@@ -21,6 +22,7 @@ class Game {
 
     // Kontrol ve Nişan Durumu
     this.isAiming = false;
+    this.isGoalkeeperTouching = false;
     this.aimStart = { x: 0, y: 0 };
     this.aimCurrent = { x: 0, y: 0 };
     this.shotCooldown = false;
@@ -98,10 +100,11 @@ class Game {
     this.setCameraBehindBall();
 
     // 3. Renderer (Mac/Retina ekranlarda donmayı önleyen optimize 1.25 DPR)
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.isMobileDevice, powerPreference: 'high-performance' });
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.1 : 1.25));
+    // Mobil GPU'larda gölge haritası pahalıdır; topun zemin gölgesi açık kalır.
+    this.renderer.shadowMap.enabled = !this.isMobileDevice;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
@@ -214,9 +217,9 @@ class Game {
   }
 
   setCameraGoalkeeperView() {
-    // Kaleci Modu: Kalenin üstünden ve arkasından geniş, ferah yayın açısı (FIFA Be-A-Pro Kamera)
-    this.camera.position.set(0, 2.6, -3.4);
-    this.camera.lookAt(0, 1.1, 14);
+    // Kamera kale ağının içinde kalmasın; çizgiden hafif geride ve file düzleminin önünde dursun.
+    this.camera.position.set(0, 2.1, -2.3);
+    this.camera.lookAt(0, 1.3, 14);
     if (this.gkReticleGroup) this.gkReticleGroup.visible = true;
   }
 
@@ -349,6 +352,7 @@ class Game {
   // YENİ POZİSYON / SENARYO YÜKLE (FRİKİK VE PENALTI SET-PIECE)
   setupScenario(scenario) {
     this.isCoopMatch = false;
+    this.updateMobileControlsVisibility();
     this.currentScenario = scenario;
     this.shotCooldown = false;
     this.timeScale = 1.0;
@@ -493,6 +497,7 @@ class Game {
   // CO-OP 2 KİŞİLİK EŞLİ HÜCUM SENARYOSU KUR
   setupCoopScenario(scen, myRole) {
     this.isCoopMatch = true;
+    this.updateMobileControlsVisibility();
     this.coopRole = myRole; // 'passer' veya 'shooter'
     this.coopScenario = scen;
     this.coopState = 'waiting_pass';
@@ -1207,11 +1212,23 @@ class Game {
   // FARE KONTROLLERİ VE NİŞAN ALMA
   initInputs() {
     const canvas = this.renderer.domElement;
+    canvas.style.touchAction = 'none';
 
-    // MOUSE DOWN: Nişan almaya başla veya Kaleci hamlesi
-    canvas.addEventListener('mousedown', (e) => {
+    // Pointer girdisi fare, kalem ve telefon dokunuşunu aynı akışta işler.
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
       if (this.isHumanGoalkeeper()) {
-        this.handleGoalkeeperDiveAction();
+        const xNorm = (e.clientX / window.innerWidth) * 2 - 1;
+        const yNorm = THREE.MathUtils.clamp(1.0 - (e.clientY / window.innerHeight), 0, 1);
+        this.gkMouseX = -xNorm;
+        this.gkMouseY = yNorm;
+        this.playerModels.setGoalkeeperManualPosition(this.gkMouseX, yNorm, false);
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          this.isGoalkeeperTouching = true;
+        } else {
+          this.handleGoalkeeperDiveAction();
+        }
         return;
       }
 
@@ -1231,17 +1248,17 @@ class Game {
       this.aimCurrent.y = e.clientY;
     });
 
-    // MOUSE MOVE: Nişan çizgisini güncelle veya Kaleciyi hareket ettir
-    window.addEventListener('mousemove', (e) => {
+    // POINTER MOVE: Nişan çizgisini güncelle veya kaleciyi parmakla konumlandır
+    window.addEventListener('pointermove', (e) => {
       if (this.isHumanGoalkeeper()) {
         const xNorm = (e.clientX / window.innerWidth) * 2 - 1;
         const yNorm = THREE.MathUtils.clamp(1.0 - (e.clientY / window.innerHeight), 0, 1);
-        this.gkMouseX = xNorm;
+        this.gkMouseX = -xNorm;
         this.gkMouseY = yNorm;
         this.playerModels.setGoalkeeperManualPosition(this.gkMouseX, this.gkMouseY, false);
 
         if (this.gkReticleGroup) {
-          const targetX = xNorm * 3.4;
+          const targetX = this.gkMouseX * 3.4;
           const targetY = 0.25 + yNorm * 2.15;
           this.gkReticleGroup.position.set(targetX, targetY, 0.4);
         }
@@ -1279,10 +1296,16 @@ class Game {
       this.lastMouseY = null;
     });
 
-    // MOUSE UP: Şutu Gönder!
-    window.addEventListener('mouseup', (e) => {
+    // POINTER UP: Sürükleme tamamlandığında şut/pas gönder
+    window.addEventListener('pointerup', (e) => {
       this.lastMouseX = null;
       this.lastMouseY = null;
+
+      if (this.isGoalkeeperTouching) {
+        this.isGoalkeeperTouching = false;
+        this.handleGoalkeeperDiveAction();
+        return;
+      }
 
       if (!this.isAiming) return;
       this.isAiming = false;
@@ -1306,8 +1329,42 @@ class Game {
       this.executePlayerShot(dx, dy);
     });
 
+    window.addEventListener('pointercancel', () => {
+      this.isAiming = false;
+      this.isGoalkeeperTouching = false;
+      this.clearAimLine();
+    });
+
+    // Basılı tutulan sanal tuşlar: eşli modda koşu ve depar.
+    document.querySelectorAll('[data-mobile-key]').forEach((button) => {
+      const key = button.dataset.mobileKey;
+      const release = (event) => {
+        if (event) event.preventDefault();
+        this.keys[key] = false;
+        button.classList.remove('pressed');
+      };
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        this.keys[key] = true;
+        button.classList.add('pressed');
+        if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
+      });
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('lostpointercapture', release);
+    });
+
+    const quickPassButton = document.querySelector('[data-mobile-action="quick-pass"]');
+    if (quickPassButton) {
+      quickPassButton.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        this.handleQuickPassAction();
+      });
+    }
+
     // KLAVYE KONTROLLERİ (Kaleci: A, D, Space, S, W | Forvet: Q, E, R, F)
     window.addEventListener('keydown', (e) => {
+      if (e.repeat && this.isHumanGoalkeeper()) return;
       if (this.keys.hasOwnProperty(e.code)) {
         this.keys[e.code] = true;
       }
@@ -1322,27 +1379,39 @@ class Game {
 
         if (isD) {
           if (isSpaceDown) {
-            this.executeHumanGKDive(1.0, 0.92, 'dive_high_right');
+            this.executeHumanGKDive(-1.0, 0.92, 'dive_high_right');
           } else {
-            this.executeHumanGKDive(1.0, 0.15, 'dive_low_right');
+            this.executeHumanGKDive(-1.0, 0.15, 'dive_low_right');
           }
           return;
         }
 
         if (isA) {
+          // D ile sağa atladıktan sonra A merkeze toparlar; merkezdeyken A sol dalıştır.
+          if (this.playerModels?.goalkeeper && this.playerModels.goalkeeper.group.position.x < -0.55) {
+            this.playerModels.recoverGoalkeeper();
+            this.gkMouseX = 0;
+            this.gkMouseY = 0.5;
+            if (this.gkReticleGroup) this.gkReticleGroup.position.set(0, 1.325, 0.4);
+            if (window.onlineManager && window.onlineManager.isOnlineMatch) {
+              window.onlineManager.sendGoalkeeperMove(0, 0.5, false);
+            }
+            this.showGoalBanner("🧤 KALECİ ORTAYA DÖNÜYOR!");
+            return;
+          }
           if (isSpaceDown) {
-            this.executeHumanGKDive(-1.0, 0.92, 'dive_high_left');
+            this.executeHumanGKDive(1.0, 0.92, 'dive_high_left');
           } else {
-            this.executeHumanGKDive(-1.0, 0.15, 'dive_low_left');
+            this.executeHumanGKDive(1.0, 0.15, 'dive_low_left');
           }
           return;
         }
 
         if (e.code === 'Space') {
           if (this.keys.KeyD || this.keys.ArrowRight) {
-            this.executeHumanGKDive(1.0, 0.92, 'dive_high_right');
+            this.executeHumanGKDive(-1.0, 0.92, 'dive_high_right');
           } else if (this.keys.KeyA || this.keys.ArrowLeft) {
-            this.executeHumanGKDive(-1.0, 0.92, 'dive_high_left');
+            this.executeHumanGKDive(1.0, 0.92, 'dive_high_left');
           } else {
             this.executeHumanGKDive(0.0, 0.95, 'dive_high_center');
           }
@@ -1944,8 +2013,20 @@ class Game {
 
   // KENNEY & KONSOL İKONOGRAFİ GÜNCELLEMESİ
   updateControlHint() {
+    this.updateMobileControlsVisibility();
     const hintEl = document.getElementById('hud-control-hint');
     if (!hintEl) return;
+
+    if (!this.hasGamepad && window.matchMedia('(pointer: coarse)').matches) {
+      if (this.isHumanGoalkeeper()) {
+        hintEl.innerHTML = '🧤 <b>KALECİ:</b> Topun yönüne dokunarak refleks hamlesi yap; sürükleyerek kalede konum al.';
+      } else if (this.isCoopMatch) {
+        hintEl.innerHTML = '👆 <b>HAREKET:</b> Sol alttaki yönlere basılı tut. Sağdan depar veya hızlı pas; şut için sahada sürükle.';
+      } else {
+        hintEl.innerHTML = '⚽ <b>ŞUT:</b> Sahada hedefe doğru sürükleyip bırak. Falso ve vuruş türü için alttaki düğmeleri kullan.';
+      }
+      return;
+    }
 
     if (this.hasGamepad) {
       if (this.isHumanGoalkeeper()) {
@@ -1989,7 +2070,7 @@ class Game {
       this.keys['KeyS'] = axisY > 0.3;
     } else if (this.isHumanGoalkeeper()) {
       if (axisX !== 0 || axisY !== 0) {
-        this.gkMouseX = THREE.MathUtils.clamp((this.gkMouseX || 0) + axisX * dt * 2.5, -1, 1);
+        this.gkMouseX = THREE.MathUtils.clamp((this.gkMouseX || 0) - axisX * dt * 2.5, -1, 1);
         this.gkMouseY = THREE.MathUtils.clamp((this.gkMouseY || 0.5) - axisY * dt * 2.5, 0, 1);
         this.playerModels.setGoalkeeperManualPosition(this.gkMouseX, this.gkMouseY, false);
         if (this.gkReticleGroup) {
@@ -2163,7 +2244,14 @@ class Game {
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    this.isMobileDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.1 : 1.25));
+    this.renderer.shadowMap.enabled = !this.isMobileDevice;
+  }
+
+  updateMobileControlsVisibility() {
+    const controls = document.getElementById('mobile-coop-controls');
+    if (controls) controls.classList.toggle('is-visible', this.isCoopMatch);
   }
 
   // ANA RENDER DÖNGÜSÜ (60-120 FPS)
@@ -2214,11 +2302,11 @@ class Game {
 
     // Kaleci modunda dinamik yayın kamerası: Kalecinin yana hareketini yumuşakça takip eder
     if (this.isHumanGoalkeeper()) {
-      const targetCamX = (this.gkMouseX || 0) * 0.75;
+      const targetCamX = (this.gkMouseX || 0) * 0.12;
       this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, 0.08);
-      this.camera.position.y = 2.6;
-      this.camera.position.z = -3.4;
-      this.camera.lookAt((this.gkMouseX || 0) * 0.3, 1.1, 14);
+      this.camera.position.y = 2.1;
+      this.camera.position.z = -2.3;
+      this.camera.lookAt((this.gkMouseX || 0) * 0.06, 1.3, 14);
     }
 
     // Kaleci Idle Salınımı

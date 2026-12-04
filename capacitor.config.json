@@ -1,0 +1,8 @@
+{
+  "appId": "com.profootball3d.game",
+  "appName": "Pro Football 3D",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

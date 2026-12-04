@@ -532,7 +532,7 @@ class OnlineManager {
           const parsed = JSON.parse(event.data);
           const data = parsed && parsed.data ? parsed.data : parsed;
           if (data && typeof data === 'object') {
-            this.handleIncomingData(data);
+            this.handleChannelPayload(data);
           }
         } catch (e) {
           console.warn("Kanal mesaj işleme hatası:", e);
@@ -561,7 +561,7 @@ class OnlineManager {
         const res = await fetch(`${this.firebaseDbUrl}/rooms/${roomCode}/channel/${channelName}.json?t=${Date.now()}`);
         const data = await res.json();
         if (data && typeof data === 'object') {
-          this.handleIncomingData(data);
+          this.handleChannelPayload(data);
         }
       } catch (e) {}
     }, 400);
@@ -626,11 +626,12 @@ class OnlineManager {
       }
     }
 
-    // 2. Kritik Oyun Aksiyonları & Firebase Modunda Buluta Yaz
+    // 2. Ayrık oyun olaylarını yedek kanala yaz. Firebase'de her frame konumu
+    // aynı JSON düğümüne yazmak pas/şut olayını alıcı okumadan ezebiliyordu.
     const isCritical = (
-      this.transport === 'firebase' ||
       payload.type === 'handshake' ||
       payload.type === 'striker_shot' ||
+      payload.type === 'gk_position' ||
       payload.type === 'round_result' ||
       payload.type === 'role_swap' ||
       payload.type === 'match_end' ||
@@ -642,13 +643,40 @@ class OnlineManager {
       payload.type === 'coop_match_end'
     );
 
-    if (isCritical) {
+    const shouldWriteFallback = this.transport === 'firebase' && payload.type !== 'coop_player_pos';
+    if (this.transport === 'firebase' && payload.type === 'coop_player_pos') {
       const channelName = this.isHost ? 'hostMsg' : 'guestMsg';
-      fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/channel/${channelName}.json`, {
+      fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/channel/${channelName}/state.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(fullPayload)
+      }).catch(err => console.warn("Firebase konum iletim uyarısı:", err));
+    }
+    if (isCritical || shouldWriteFallback) {
+      const channelName = this.isHost ? 'hostMsg' : 'guestMsg';
+      fetch(`${this.firebaseDbUrl}/rooms/${this.roomCode}/channel/${channelName}/events.json`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fullPayload)
       }).catch(err => console.warn("Firebase kanal iletim uyarısı:", err));
+    }
+  }
+
+  // Firebase yedeğinde konum durumu ve eylem kuyruğunu aynı anda işle.
+  handleChannelPayload(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.type) {
+      this.handleIncomingData(payload);
+      return;
+    }
+
+    const events = payload.events && typeof payload.events === 'object'
+      ? Object.values(payload.events)
+      : [];
+    events.sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    for (const event of events) this.handleIncomingData(event);
+    if (payload.state && typeof payload.state === 'object') {
+      this.handleIncomingData(payload.state);
     }
   }
 
@@ -659,7 +687,8 @@ class OnlineManager {
 
     // Sıralı paket filtreleme (aynı paketi iki kez çalıştırma)
     if (data.seq) {
-      const key = data.senderId || 'remote';
+      const stream = data.type === 'coop_player_pos' ? 'state' : 'event';
+      const key = `${data.senderId || 'remote'}:${stream}`;
       if (this.lastReceivedSeq[key] && data.seq <= this.lastReceivedSeq[key]) {
         return; // Zaten işlendi
       }

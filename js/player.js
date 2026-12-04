@@ -1199,63 +1199,52 @@ class PlayerModels {
     const targetX = xRatio * 3.2;
 
     if (isAction) {
+      cancelAnimationFrame(this._gkDiveFrame);
+      clearTimeout(this._gkResetTimer);
       this.isDiving = true;
       this.goalkeeper.state = 'diving';
       this.lastDiveXRatio = xRatio;
       this.lastDiveYRatio = yRatio;
+      const startX = this.goalkeeper.group.position.x;
+      const targetY = (yRatio >= 0.45) ? 0.38 : 0.08;
+      const diveSide = Math.abs(xRatio) > 0.15 ? Math.sign(xRatio) : 0;
+      const duration = 760;
+      let startedAt = 0;
 
-      if (Math.abs(xRatio) > 0.15) {
-        if (yRatio >= 0.45) {
-          // 90'a Uçuş (Top Corner Flying Dive)
-          const targetY = 1.75;
-          this.goalkeeper.group.position.x = THREE.MathUtils.lerp(this.goalkeeper.group.position.x, targetX, 0.55);
-          this.goalkeeper.group.position.y = THREE.MathUtils.lerp(this.goalkeeper.group.position.y, targetY, 0.55);
-          this.goalkeeper.group.rotation.z = THREE.MathUtils.lerp(this.goalkeeper.group.rotation.z, -Math.sign(xRatio) * 1.25, 0.5);
+      // Zamana bağlı yumuşak dalış: basışta hedefe sıçramak yerine 760 ms boyunca
+      // yana kayar, yükselir ve vücudunu/ellerini hamle yönüne uzatır.
+      const animateDive = (now) => {
+        if (!startedAt) startedAt = now;
+        const t = Math.min(1, (now - startedAt) / duration);
+        const eased = t * t * (3 - 2 * t);
+        const arc = Math.sin(Math.PI * t);
+        const high = yRatio >= 0.45;
 
-          if (this.goalkeeper.leftArm && this.goalkeeper.rightArm) {
-            this.goalkeeper.leftArm.rotation.z = (xRatio < 0 ? -1.95 : 0.6);
-            this.goalkeeper.rightArm.rotation.z = (xRatio > 0 ? 1.95 : -0.6);
-            this.goalkeeper.leftArm.rotation.x = -0.3;
-            this.goalkeeper.rightArm.rotation.x = -0.3;
-          }
-        } else {
-          // Yerden Köşeye Kapanma (Low Corner Smother)
-          const targetY = 0.22;
-          this.goalkeeper.group.position.x = THREE.MathUtils.lerp(this.goalkeeper.group.position.x, targetX, 0.6);
-          this.goalkeeper.group.position.y = THREE.MathUtils.lerp(this.goalkeeper.group.position.y, targetY, 0.6);
-          this.goalkeeper.group.rotation.z = THREE.MathUtils.lerp(this.goalkeeper.group.rotation.z, -Math.sign(xRatio) * 1.45, 0.55);
+        this.goalkeeper.group.position.x = THREE.MathUtils.lerp(startX, targetX, eased);
+        this.goalkeeper.group.position.y = targetY + arc * (high ? 0.9 : 0.3);
+        this.goalkeeper.group.rotation.z = -diveSide * arc * (high ? 0.78 : 1.05);
 
-          if (this.goalkeeper.leftArm && this.goalkeeper.rightArm) {
-            this.goalkeeper.leftArm.rotation.z = (xRatio < 0 ? -1.75 : 0.3);
-            this.goalkeeper.rightArm.rotation.z = (xRatio > 0 ? 1.75 : -0.3);
-            this.goalkeeper.leftArm.rotation.x = 0.65;
-            this.goalkeeper.rightArm.rotation.x = 0.65;
-          }
+        if (this.goalkeeper.leftArm && this.goalkeeper.rightArm) {
+          const reach = arc * 0.9;
+          this.goalkeeper.leftArm.rotation.x = high ? -0.3 : 0.55;
+          this.goalkeeper.rightArm.rotation.x = high ? -0.3 : 0.55;
+          this.goalkeeper.leftArm.rotation.z = diveSide > 0 ? -0.35 - reach : -0.35 + reach * 0.35;
+          this.goalkeeper.rightArm.rotation.z = diveSide < 0 ? 0.35 + reach : 0.35 - reach * 0.35;
         }
-      } else {
-        // Ortaya gelen şutlarda zıplama veya yere çökme
-        if (yRatio >= 0.5) {
-          this.goalkeeper.group.position.y = THREE.MathUtils.lerp(this.goalkeeper.group.position.y, 1.85, 0.55);
-          this.goalkeeper.group.rotation.z = 0;
-          if (this.goalkeeper.leftArm && this.goalkeeper.rightArm) {
-            this.goalkeeper.leftArm.rotation.z = Math.PI - 0.2;
-            this.goalkeeper.rightArm.rotation.z = -Math.PI + 0.2;
-          }
-        } else {
-          this.goalkeeper.group.position.y = THREE.MathUtils.lerp(this.goalkeeper.group.position.y, 0.15, 0.6);
-          this.goalkeeper.group.rotation.z = 0;
-          if (this.goalkeeper.leftArm && this.goalkeeper.rightArm) {
-            this.goalkeeper.leftArm.rotation.z = 0.3;
-            this.goalkeeper.rightArm.rotation.z = -0.3;
-          }
-        }
-      }
 
-      clearTimeout(this._gkResetTimer);
-      this._gkResetTimer = setTimeout(() => {
-        this.resetGoalkeeper();
-      }, 1100);
+        if (t < 1) {
+          this._gkDiveFrame = requestAnimationFrame(animateDive);
+        } else {
+          this._gkDiveFrame = null;
+          this._gkResetTimer = setTimeout(() => this.recoverGoalkeeper(), 350);
+        }
+      };
+      this._gkDiveFrame = requestAnimationFrame(animateDive);
     } else {
+      if (this.goalkeeper.state !== 'recovering') {
+        this.isDiving = false;
+        this.goalkeeper.state = 'idle';
+      }
       // Hareket halindeyken açı kapatma
       this.goalkeeper.group.position.x = THREE.MathUtils.lerp(this.goalkeeper.group.position.x, targetX, 0.35);
       const baseHeight = (yRatio > 0.65) ? (yRatio - 0.65) * 0.8 : 0;
@@ -1279,8 +1268,52 @@ class PlayerModels {
   }
 
   // Kaleciyi Doğal Hazır Bekleme Duruşuna Döndür
+  recoverGoalkeeper() {
+    if (!this.goalkeeper) return;
+    cancelAnimationFrame(this._gkDiveFrame);
+    this._gkDiveFrame = null;
+    clearTimeout(this._gkResetTimer);
+
+    const start = this.goalkeeper.group.position.clone();
+    const startRotation = this.goalkeeper.group.rotation.z;
+    const startLeftArm = this.goalkeeper.leftArm ? this.goalkeeper.leftArm.rotation.clone() : null;
+    const startRightArm = this.goalkeeper.rightArm ? this.goalkeeper.rightArm.rotation.clone() : null;
+    const duration = 520;
+    let startedAt = 0;
+    this.goalkeeper.state = 'recovering';
+
+    const recover = (now) => {
+      if (!startedAt) startedAt = now;
+      const t = Math.min(1, (now - startedAt) / duration);
+      const eased = t * t * (3 - 2 * t);
+      this.goalkeeper.group.position.x = THREE.MathUtils.lerp(start.x, this.gkDefaultPos.x, eased);
+      this.goalkeeper.group.position.y = THREE.MathUtils.lerp(start.y, this.gkDefaultPos.y, eased);
+      this.goalkeeper.group.position.z = this.gkDefaultPos.z;
+      this.goalkeeper.group.rotation.z = THREE.MathUtils.lerp(startRotation, 0, eased);
+
+      if (startLeftArm && startRightArm && this.goalkeeper.leftArm && this.goalkeeper.rightArm) {
+        this.goalkeeper.leftArm.rotation.x = THREE.MathUtils.lerp(startLeftArm.x, 0.42, eased);
+        this.goalkeeper.leftArm.rotation.z = THREE.MathUtils.lerp(startLeftArm.z, -0.45, eased);
+        this.goalkeeper.rightArm.rotation.x = THREE.MathUtils.lerp(startRightArm.x, 0.42, eased);
+        this.goalkeeper.rightArm.rotation.z = THREE.MathUtils.lerp(startRightArm.z, 0.45, eased);
+      }
+
+      if (t < 1) {
+        this._gkDiveFrame = requestAnimationFrame(recover);
+      } else {
+        this._gkDiveFrame = null;
+        this.isDiving = false;
+        this.goalkeeper.state = 'idle';
+      }
+    };
+    this._gkDiveFrame = requestAnimationFrame(recover);
+  }
+
   resetGoalkeeper() {
     if (!this.goalkeeper) return;
+    cancelAnimationFrame(this._gkDiveFrame);
+    this._gkDiveFrame = null;
+    clearTimeout(this._gkResetTimer);
     this.goalkeeper.group.position.copy(this.gkDefaultPos);
     this.goalkeeper.group.rotation.set(0, 0, 0);
 

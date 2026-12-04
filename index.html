@@ -8,7 +8,9 @@
   <meta http-equiv="Expires" content="0">
   <title>PRO FOOTBALL 3D - Kariyer & Transfer Efsanesi</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚽</text></svg>">
-  <link rel="stylesheet" href="style.css?v=fc_2026_v12_tourn_fix">
+  <meta name="theme-color" content="#070d18">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css?v=fc_2026_v14_gk_coop">
 
   <!-- Three.js 3D Motoru (r128) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -20,6 +22,20 @@
 
   <!-- 3D Three.js Sahnesi -->
   <div id="game-canvas-container"></div>
+
+  <!-- Dokunmatik eşli oyun kontrolleri -->
+  <div id="mobile-coop-controls" class="mobile-coop-controls" aria-label="Dokunmatik hareket kontrolleri">
+    <div class="mobile-dpad" aria-label="Oyuncu hareketi">
+      <button type="button" class="mobile-pad-up" data-mobile-key="KeyW" aria-label="İleri">▲</button>
+      <button type="button" class="mobile-pad-left" data-mobile-key="KeyA" aria-label="Sola">◀</button>
+      <button type="button" class="mobile-pad-right" data-mobile-key="KeyD" aria-label="Sağa">▶</button>
+      <button type="button" class="mobile-pad-down" data-mobile-key="KeyS" aria-label="Geri">▼</button>
+    </div>
+    <div class="mobile-action-stack">
+      <button type="button" class="mobile-sprint" data-mobile-key="ShiftLeft">⚡ DEPAR</button>
+      <button type="button" class="mobile-quick-pass" data-mobile-action="quick-pass">⚽ HIZLI PAS</button>
+    </div>
+  </div>
 
   <!-- Canlı Yayın Arayüzü (HUD) -->
   <div id="hud-overlay">
@@ -506,14 +522,14 @@
   </div>
 
   <!-- Oyun Modülleri -->
-  <script src="js/audio.js?v=fc_2026_v12_tourn_fix"></script>
-  <script src="js/career.js?v=fc_2026_v12_tourn_fix"></script>
-  <script src="js/stadium.js?v=fc_2026_v12_tourn_fix"></script>
-  <script src="js/player.js?v=fc_2026_v12_tourn_fix"></script>
-  <script src="js/physics.js?v=fc_2026_v12_tourn_fix"></script>
-  <script src="js/online.js?v=fc_2026_v12_tourn_fix"></script>
-  <script src="js/game.js?v=fc_2026_v12_tourn_fix"></script>
-  <script src="js/ui.js?v=fc_2026_v12_tourn_fix"></script>
+  <script src="js/audio.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/career.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/stadium.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/player.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/physics.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/online.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/game.js?v=fc_2026_v14_gk_coop"></script>
+  <script src="js/ui.js?v=fc_2026_v14_gk_coop"></script>
 
   <!-- Başlatıcı -->
   <script>

@@ -323,6 +323,7 @@ class BallPhysics {
     this.isPass = true;
     this.onPassArrival = onArrival;
     this.passTargetPos = targetPos.clone();
+    this.passArcHeight = Math.max(0, arcHeight);
 
     const toTarget = new THREE.Vector3(
       targetPos.x - this.position.x,
@@ -334,13 +335,14 @@ class BallPhysics {
 
     // Hedefe tam iniş için ilk hız:
     const vx = toTarget.x / flightDuration - (0.5 * this.curveAccelX * flightDuration);
-    let vy = (toTarget.y - this.position.y - 0.5 * this.gravity * flightDuration * flightDuration) / flightDuration;
-    if (arcHeight > 0) {
-      vy += arcHeight * 1.5;
-    }
+    // Parabolayı verilen uçuş süresine ve yüksekliğe göre kur; pas hedefe tam iner.
+    const vy = toTarget.y / flightDuration + (4 * this.passArcHeight) / flightDuration;
     const vz = toTarget.z / flightDuration;
 
     this.velocity.set(vx, vy, vz);
+    this.passGravity = flightDuration > 0
+      ? (-8 * this.passArcHeight) / (flightDuration * flightDuration)
+      : this.gravity;
     this.flightTime = flightDuration;
     this.elapsedFlight = 0;
 
@@ -452,11 +454,21 @@ class BallPhysics {
     // Co-op Pas Varış / İniş Kontrolü
     if (this.isPass && this.elapsedFlight >= this.flightTime) {
       this.isPass = false;
+      this.isMoving = false;
+      if (this.passTargetPos) {
+        this.position.copy(this.passTargetPos);
+        this.position.y = Math.max(this.radius, this.position.y);
+        this.prevPosition.copy(this.position);
+        this.velocity.set(0, 0, 0);
+        if (this.mesh) this.mesh.position.copy(this.position);
+        if (this.shadow) this.shadow.position.set(this.position.x, 0.015, this.position.z);
+      }
       if (this.onPassArrival) {
         const cb = this.onPassArrival;
         this.onPassArrival = null;
         cb();
       }
+      return;
     }
 
     // 1. GERÇEK FALSO İVMESİ (Magnus Etkisi & Trivela Late-Swerve Fiziği)
@@ -478,8 +490,8 @@ class BallPhysics {
     }
 
     // 2. Yerçekimi ve Hava Sürtünmesi
-    this.velocity.y += this.gravity * dt;
-    this.velocity.multiplyScalar(1 - this.dragCoeff * dt);
+    this.velocity.y += (this.isPass ? this.passGravity : this.gravity) * dt;
+    if (!this.isPass) this.velocity.multiplyScalar(1 - this.dragCoeff * dt);
 
     // 3. Konum Güncellemesi (Önceki konumu sakla)
     this.prevPosition.copy(this.position);
