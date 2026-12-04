@@ -748,6 +748,7 @@ class UIManager {
     }
 
     leaderboardData.forEach(entry => {
+      if (!entry || typeof entry !== 'object' || !entry.name) return;
       const row = document.createElement('div');
       row.className = 'lb-row';
       if (entry.isUser) row.classList.add('user-row');
@@ -758,34 +759,38 @@ class UIManager {
       else if (entry.rank === 2) { rankDisplay = '🥈 2'; rankBadgeClass = 'lb-rank-2'; }
       else if (entry.rank === 3) { rankDisplay = '🥉 3'; rankBadgeClass = 'lb-rank-3'; }
 
-      const moneyFormatted = entry.money >= 1000000
-        ? `€${(entry.money / 1000000).toFixed(1)}M`
-        : `€${entry.money.toLocaleString('tr-TR')}`;
+      const moneyVal = Number(entry.money) || 0;
+      const ovrVal = Number(entry.ovr) || 75;
+      const moneyFormatted = moneyVal >= 1000000
+        ? `€${(moneyVal / 1000000).toFixed(1)}M`
+        : `€${moneyVal.toLocaleString('tr-TR')}`;
 
       let scoreDisplay = '';
       if (filter === 'money') {
         scoreDisplay = moneyFormatted;
       } else if (filter === 'ovr') {
-        scoreDisplay = `${entry.ovr} OVR`;
+        scoreDisplay = `${ovrVal} OVR`;
       } else {
-        const compositeScore = Math.round(((entry.ovr * 1500000) + entry.money) / 1000000);
+        const compositeScore = Math.round(((ovrVal * 1500000) + moneyVal) / 1000000);
         scoreDisplay = `⭐ ${compositeScore}P`;
       }
 
       const userTag = entry.isUser ? '<span class="lb-user-badge">SEN</span>' : '<span class="lb-real-tag">🟢 CANLI OYUNCU</span>';
+      const safeName = this.escapeHtml(entry.name);
+      const safeClub = this.escapeHtml(entry.club || 'Kulüpsüz');
 
       row.innerHTML = `
         <div class="lb-col-rank">
           <span class="lb-rank-badge ${rankBadgeClass}">${rankDisplay}</span>
         </div>
         <div class="lb-col-player">
-          <span class="lb-player-flag">${entry.country || '⚽'}</span>
+          <span class="lb-player-flag">${this.escapeHtml(entry.country || '⚽')}</span>
           <div class="lb-player-names">
-            <span class="lb-player-title">${entry.name} ${userTag}</span>
-            <span class="lb-player-club">${entry.club}</span>
+            <span class="lb-player-title">${safeName} ${userTag}</span>
+            <span class="lb-player-club">${safeClub}</span>
           </div>
         </div>
-        <div class="lb-col-ovr">${entry.ovr}</div>
+        <div class="lb-col-ovr">${ovrVal}</div>
         <div class="lb-col-money">${moneyFormatted}</div>
         <div class="lb-col-score">${scoreDisplay}</div>
       `;

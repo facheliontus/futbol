@@ -925,9 +925,25 @@ class CareerManager {
     this.history = [];
     this.loadProfile();
     this.initFirebaseLiveStream();
+    if (this.player) {
+      setTimeout(() => this.syncWithGlobalCloud(), 400);
+    }
   }
 
-  // Canlı Firebase Akışı (F5 basmadan diğer oyuncuların puanlarını anında gösterir)
+  isValidPlayerEntry(p) {
+    return Boolean(
+      p &&
+      typeof p === 'object' &&
+      typeof p.id === 'string' &&
+      p.id.trim().length > 0 &&
+      typeof p.name === 'string' &&
+      p.name.trim().length > 0 &&
+      p.isRealPlayer !== false &&
+      !String(p.id).startsWith('bot_')
+    );
+  }
+
+  // Canlı Firebase Akışı (Erişim varsa anlık günceller, yoksa hatasız kapanır)
   initFirebaseLiveStream() {
     if (typeof window === 'undefined' || !window.EventSource) return;
     try {
@@ -936,8 +952,8 @@ class CareerManager {
       sse.addEventListener('put', (e) => {
         try {
           const parsed = JSON.parse(e.data);
-          if (parsed && parsed.data && typeof parsed.data === 'object') {
-            const list = Object.values(parsed.data).filter(p => p && p.isRealPlayer !== false);
+          if (parsed && parsed.data && typeof parsed.data === 'object' && !parsed.data.error) {
+            const list = Object.values(parsed.data).filter(p => this.isValidPlayerEntry(p));
             if (list.length > 0) {
               this.cachedCloudPlayers = list;
               if (window.uiManager && window.uiManager.leaderboardModal && !window.uiManager.leaderboardModal.classList.contains('hidden')) {
@@ -947,6 +963,9 @@ class CareerManager {
           }
         } catch (err) {}
       });
+      sse.onerror = () => {
+        try { sse.close(); } catch (_) {}
+      };
     } catch (err) {}
   }
 
@@ -1515,10 +1534,13 @@ class CareerManager {
       if (res && res.ok) {
         const json = await res.json().catch(() => null);
         if (json && Array.isArray(json.players)) {
-          this.cachedCloudPlayers = json.players;
-          try {
-            localStorage.setItem('fc_cached_cloud_players', JSON.stringify(json.players));
-          } catch (e) {}
+          const validPlayers = json.players.filter(p => this.isValidPlayerEntry(p));
+          if (validPlayers.length > 0) {
+            this.cachedCloudPlayers = validPlayers;
+            try {
+              localStorage.setItem('fc_cached_cloud_players', JSON.stringify(validPlayers));
+            } catch (e) {}
+          }
         }
         return;
       }
@@ -1531,9 +1553,9 @@ class CareerManager {
         let players = (cloudData.data && Array.isArray(cloudData.data.players)) ? cloudData.data.players : [];
 
         // Kesinlikle botları ve sahteleri temizle (Yalnızca gerçek insanlar!)
-        players = players.filter(p => p && p.isRealPlayer !== false && !String(p.id).startsWith('bot_'));
+        players = players.filter(p => this.isValidPlayerEntry(p));
 
-        const idx = players.findIndex(p => p.id === payload.id || p.name === payload.name);
+        const idx = players.findIndex(p => p.id === payload.id);
         if (idx >= 0) {
           players[idx] = { ...players[idx], ...payload };
         } else {
@@ -1541,7 +1563,7 @@ class CareerManager {
         }
 
         // Hileli kayıtları sınırla
-        players = players.filter(p => p.money <= 200000000 && p.ovr <= 99);
+        players = players.filter(p => (p.money || 0) <= 200000000 && (p.ovr || 75) <= 99);
 
         await fetch(cloudUrl, {
           method: 'PUT',
@@ -1578,8 +1600,8 @@ class CareerManager {
           const fbRes = await fetch(`${this.firebaseDbUrl}/leaderboard.json?t=${Date.now()}`).catch(() => null);
           if (fbRes && fbRes.ok) {
             const fbObj = await fbRes.json();
-            if (fbObj && typeof fbObj === 'object') {
-              cloudPlayers = Object.values(fbObj).filter(p => p && p.isRealPlayer !== false);
+            if (fbObj && typeof fbObj === 'object' && !fbObj.error) {
+              cloudPlayers = Object.values(fbObj).filter(p => this.isValidPlayerEntry(p));
             }
           }
         } catch (e) {}
@@ -1587,11 +1609,11 @@ class CareerManager {
 
       // 1. Vercel API üzerinden oku (Firebase boşsa veya yoksa)
       if (cloudPlayers.length === 0) {
-        let res = await fetch('/api/leaderboard').catch(() => null);
+        let res = await fetch(`/api/leaderboard?t=${Date.now()}`).catch(() => null);
         if (res && res.ok) {
           const json = await res.json();
           if (json.success && Array.isArray(json.players)) {
-            cloudPlayers = json.players.filter(p => p && p.isRealPlayer !== false && !String(p.id).startsWith('bot_'));
+            cloudPlayers = json.players.filter(p => this.isValidPlayerEntry(p));
           }
         }
       }
@@ -1602,7 +1624,7 @@ class CareerManager {
         if (cloudRes && cloudRes.ok) {
           const cloudData = await cloudRes.json();
           if (cloudData.data && Array.isArray(cloudData.data.players)) {
-            cloudPlayers = cloudData.data.players.filter(p => p && p.isRealPlayer !== false && !String(p.id).startsWith('bot_'));
+            cloudPlayers = cloudData.data.players.filter(p => this.isValidPlayerEntry(p));
           }
         }
       }
@@ -1620,7 +1642,7 @@ class CareerManager {
       if (localCached) {
         try {
           const parsed = JSON.parse(localCached);
-          this.cachedCloudPlayers = (Array.isArray(parsed) ? parsed : []).filter(p => p && p.isRealPlayer !== false && !String(p.id).startsWith('bot_'));
+          this.cachedCloudPlayers = (Array.isArray(parsed) ? parsed : []).filter(p => this.isValidPlayerEntry(p));
         } catch (e) {}
       }
     }
@@ -1661,9 +1683,8 @@ class CareerManager {
 
     // 2. Buluttan veya WebRTC'den gelen diğer GERÇEK oyuncular (Asla bot yok!)
     const currentId = this.player ? this.player.id : 'guest_user';
-    const currentName = this.player ? this.player.name : 'Yıldız Adayı';
     const otherRealPlayers = (this.cachedCloudPlayers || [])
-      .filter(p => p && p.id !== currentId && p.name !== currentName && p.isRealPlayer !== false && !String(p.id).startsWith('bot_'))
+      .filter(p => this.isValidPlayerEntry(p) && p.id !== currentId)
       .map(p => ({
         ...p,
         isUser: false,

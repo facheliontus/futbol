@@ -1,6 +1,65 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v19",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 15:12:06",
+    "title": "Liderlik tablosu bulut senkronizasyonu duzeltildi (Firebase 401 fallback + id bazli eslestirme)",
+    "summary": "3 dosya güncellendi (+69 / -33 satır).",
+    "highlights": [
+      "[Güncellendi] api/leaderboard.js (+16/-6) — İçerik düzenlemesi: if (res.statusCode < 200 || res.statusCode >= 300) {",
+      "[Güncellendi] js/career.js (+39/-18) — Eklenen/güncellenen fonksiyon/sınıflar: isValidPlayerEntry",
+      "[Güncellendi] js/ui.js (+14/-9) — İçerik düzenlemesi: if (!entry || typeof entry !== 'object' || !entry.name) return;"
+    ],
+    "stats": {
+      "filesChanged": 3,
+      "filesAdded": 0,
+      "filesModified": 3,
+      "filesDeleted": 0,
+      "linesAdded": 69,
+      "linesRemoved": 33
+    },
+    "files": [
+      {
+        "path": "api/leaderboard.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Sunucu / API",
+        "added": 16,
+        "removed": 6,
+        "details": [
+          "İçerik düzenlemesi: if (res.statusCode < 200 || res.statusCode >= 300) {"
+        ]
+      },
+      {
+        "path": "js/career.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 39,
+        "removed": 18,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: isValidPlayerEntry"
+        ]
+      },
+      {
+        "path": "js/ui.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 14,
+        "removed": 9,
+        "details": [
+          "İçerik düzenlemesi: if (!entry || typeof entry !== 'object' || !entry.name) return;"
+        ]
+      }
+    ]
+  },
+  {
     "version": "v18",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

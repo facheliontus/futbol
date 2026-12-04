@@ -15,6 +15,9 @@ function httpGet(url) {
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 120)}`));
+        }
         try {
           resolve(JSON.parse(data));
         } catch (e) {
@@ -40,6 +43,9 @@ function httpPut(url, bodyObj) {
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 120)}`));
+        }
         try {
           resolve(JSON.parse(data));
         } catch (e) {
@@ -102,17 +108,21 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       try {
         const fbData = await httpGet(FIREBASE_LEADERBOARD_URL);
-        if (fbData && typeof fbData === 'object') {
-          const players = Object.values(fbData).filter(p => p && p.isRealPlayer !== false);
-          return res.status(200).json({ success: true, source: 'firebase', players });
+        if (fbData && typeof fbData === 'object' && !fbData.error) {
+          const players = Object.values(fbData).filter(
+            p => p && typeof p === 'object' && p.id && p.name && p.isRealPlayer !== false
+          );
+          if (players.length > 0) {
+            return res.status(200).json({ success: true, source: 'firebase', players });
+          }
         }
       } catch (fbErr) {
         console.warn('Firebase GET hatası, cloud fallback deneniyor:', fbErr.message);
       }
 
       const cloudData = await httpGet(CLOUD_URL);
-      const players = (cloudData.data && Array.isArray(cloudData.data.players)) 
-        ? cloudData.data.players 
+      const players = (cloudData.data && Array.isArray(cloudData.data.players))
+        ? cloudData.data.players.filter(p => p && typeof p === 'object' && p.id && p.name && p.isRealPlayer !== false)
         : [];
       return res.status(200).json({ success: true, source: 'cloud_backup', players });
     }
@@ -147,7 +157,7 @@ module.exports = async (req, res) => {
           ? cloudData.data.players 
           : [];
 
-        const existingIdx = players.findIndex(p => p.id === cleanPlayer.id || p.name === cleanPlayer.name);
+        const existingIdx = players.findIndex(p => p && p.id === cleanPlayer.id);
         if (existingIdx >= 0) {
           players[existingIdx] = { ...players[existingIdx], ...cleanPlayer };
         } else {
