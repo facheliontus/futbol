@@ -810,8 +810,7 @@ class PlayerModels {
     visualGroup.add(rightArmGroup);
 
     // Baş Üstünde Oyuncu İsim Etiketi
-    const footText = preferredFoot === 'R' ? 'SAĞ AYAK' : 'SOL AYAK';
-    const labelSprite = this.createNameLabelSprite(`${name} (${footText})`, 'rgba(0, 242, 254, 0.88)', '#0a1424');
+    const labelSprite = this.createNameLabelSprite(String(name || 'YILDIZ'), 'rgba(0, 242, 254, 0.88)', '#0a1424');
     group.add(labelSprite);
 
     group.position.copy(kickerPos);

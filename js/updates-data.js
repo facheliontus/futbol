@@ -1,6 +1,65 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v24",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 16:49:53",
+    "title": "Plase falso verirken yanlislikla trivela vurma hatasi duzeltildi; alttaki sag/sol ayak secim butonu kaldirildi ve vurus tipine, falso yonune ve nisan acisina gore dogal ayak secimi otomatiklestirildi.",
+    "summary": "3 dosya güncellendi (+83 / -49 satır).",
+    "highlights": [
+      "[Güncellendi] index.html (+2/-3) — İçerik düzenlemesi: <!-- İnteraktif Kavis, Şut Tipi & Kamera Kontrolü -->",
+      "[Güncellendi] js/game.js (+80/-44) — Eklenen/güncellenen fonksiyon/sınıflar: getAutoFoot, syncAutoFoot",
+      "[Güncellendi] js/player.js (+1/-2) — İçerik düzenlemesi: const labelSprite = this.createNameLabelSprite(String(name || 'YILDIZ'), 'rgba(0, 242..."
+    ],
+    "stats": {
+      "filesChanged": 3,
+      "filesAdded": 0,
+      "filesModified": 3,
+      "filesDeleted": 0,
+      "linesAdded": 83,
+      "linesRemoved": 49
+    },
+    "files": [
+      {
+        "path": "index.html",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Arayüz (HTML)",
+        "added": 2,
+        "removed": 3,
+        "details": [
+          "İçerik düzenlemesi: <!-- İnteraktif Kavis, Şut Tipi & Kamera Kontrolü -->"
+        ]
+      },
+      {
+        "path": "js/game.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 80,
+        "removed": 44,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: getAutoFoot, syncAutoFoot"
+        ]
+      },
+      {
+        "path": "js/player.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 1,
+        "removed": 2,
+        "details": [
+          "İçerik düzenlemesi: const labelSprite = this.createNameLabelSprite(String(name || 'YILDIZ'), 'rgba(0, 242..."
+        ]
+      }
+    ]
+  },
+  {
     "version": "v23",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

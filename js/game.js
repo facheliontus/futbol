@@ -262,18 +262,45 @@ class Game {
     }
   }
 
-  // AYAK DEĞİŞTİR (Sağ / Sol)
-  toggleFoot() {
-    this.currentFoot = (this.currentFoot === 'R') ? 'L' : 'R';
-    if (this.career && this.career.player) {
-      this.career.setPreferredFoot(this.currentFoot);
+  // FALSO, VURUŞ TİPİ VE HEDEF YÖNÜNE GÖRE OTOMATİK DOĞAL AYAK SEÇİMİ
+  getAutoFoot(dx = 0) {
+    const f = this.currentFalso || 0;
+    const preferred = (this.career && this.career.player && this.career.player.preferredFoot) || 'R';
+
+    if (this.shotType === 'trivela') {
+      // Dış ayak trivela: Sağa kavis (+X) -> Sağ ayak, Sola kavis (-X) -> Sol ayak
+      if (f > 0.05) return 'R';
+      if (f < -0.05) return 'L';
+      if (Math.abs(dx) > 15) return dx >= 0 ? 'R' : 'L';
+      return preferred;
     }
-    this.repositionKickerStance();
-    if (!this.isHumanGoalkeeper() && !this.isCoopMatch) {
-      this.setCameraBehindBall();
+
+    if (this.shotType === 'curve') {
+      // İç ayak plase: Sola kavis (-X) -> Sağ ayak, Sağa kavis (+X) -> Sol ayak
+      if (f < -0.05) return 'R';
+      if (f > 0.05) return 'L';
+      if (Math.abs(dx) > 15) return dx <= 0 ? 'R' : 'L';
+      return preferred;
     }
-    this.updateHUDControls();
-    this.updateFalsoDisplay();
+
+    // Sert / Füze vuruşu: Hedef yönüne ya da falso yönüne göre doğal ayak
+    if (f < -0.05) return 'R';
+    if (f > 0.05) return 'L';
+    if (Math.abs(dx) > 15) return dx <= 0 ? 'R' : 'L';
+    return preferred;
+  }
+
+  // OTOMATİK AYAĞI HESAPLA VE DURAN TOP DURUŞUNU GÜNCELLE
+  syncAutoFoot(dx = 0) {
+    const prevFoot = this.currentFoot;
+    this.currentFoot = this.getAutoFoot(dx);
+    if (prevFoot !== this.currentFoot && !this.isHumanGoalkeeper() && !this.isCoopMatch) {
+      this.repositionKickerStance();
+      if (!this.isAiming) {
+        this.setCameraBehindBall();
+      }
+    }
+    return this.currentFoot;
   }
 
   // ŞUT TİPİ DEĞİŞTİR (Plase / Füze / Trivela)
@@ -285,8 +312,12 @@ class Game {
     } else {
       this.shotType = 'curve';
     }
+    this.syncAutoFoot();
     this.updateHUDControls();
     this.updateFalsoDisplay();
+    if (this.isAiming) {
+      this.updateAimTrajectory();
+    }
   }
 
   // KAMERA AÇISI DEĞİŞTİR (4 Dinamik Kamera)
@@ -306,13 +337,9 @@ class Game {
     this.updateHUDControls();
   }
 
-  // TRİVELA AKTİF Mİ? (Dış Ayak Kavis Kontrolü)
+  // TRİVELA AKTİF Mİ? (Sadece kullanıcı Trivela vuruş tipini seçtiğinde)
   isTrivelaActive() {
-    if (this.shotType === 'trivela') return true;
-    // Otomatik Trivela tespiti: Sağ ayakla sağa kavis veya sol ayakla sola kavis
-    if (this.currentFoot === 'R' && this.currentFalso > 0.15) return true;
-    if (this.currentFoot === 'L' && this.currentFalso < -0.15) return true;
-    return false;
+    return this.shotType === 'trivela';
   }
 
   // FORVETİN VURUŞ DURUŞUNU SEÇİLEN AYAĞA GÖRE AYARLA
@@ -329,24 +356,18 @@ class Game {
 
   // HUD KONTROL BUTONLARINI GÜNCELLE
   updateHUDControls() {
-    const footBtn = document.getElementById('btn-toggle-foot');
-    if (footBtn) {
-      footBtn.innerHTML = (this.currentFoot === 'R') ? '🦶 AYAK: SAĞ (T)' : '🦶 AYAK: SOL (T)';
-      footBtn.style.borderColor = (this.currentFoot === 'R') ? '#00f2fe' : '#f1c40f';
-    }
-
     const shotBtn = document.getElementById('btn-toggle-shottype');
     if (shotBtn) {
-      if (this.shotType === 'trivela' || this.isTrivelaActive()) {
-        shotBtn.innerHTML = '🌪️ TRİVELA (DIŞ) (G)';
+      if (this.shotType === 'trivela') {
+        shotBtn.innerHTML = '🌪️ VURUŞ: TRİVELA (G)';
         shotBtn.style.borderColor = '#00ff88';
         shotBtn.style.color = '#00ff88';
       } else if (this.shotType === 'power') {
-        shotBtn.innerHTML = '⚡ FÜZE / SERT (G)';
+        shotBtn.innerHTML = '⚡ VURUŞ: FÜZE / SERT (G)';
         shotBtn.style.borderColor = '#ff3366';
         shotBtn.style.color = '#ff3366';
       } else {
-        shotBtn.innerHTML = '🎯 PLASE / İÇ (G)';
+        shotBtn.innerHTML = '🎯 VURUŞ: PLASE (G)';
         shotBtn.style.borderColor = '#00f2fe';
         shotBtn.style.color = '#00f2fe';
       }
@@ -393,6 +414,7 @@ class Game {
     if (this.career && this.career.player && this.career.player.preferredFoot) {
       this.currentFoot = this.career.player.preferredFoot;
     }
+    this.currentFoot = this.getAutoFoot();
 
     // HUD Başlıklarını ve Canlı Skor Tablosunu Güncelle
     document.getElementById('hud-scenario-title').innerText = scenario.title;
@@ -698,6 +720,8 @@ class Game {
     const targetX = dirX * 4.6;
     const targetY = dirY * 2.5;
     const isTrivela = this.isTrivelaActive();
+    const shotFoot = this.getAutoFoot(dirX * 145);
+    this.currentFoot = shotFoot;
 
     if (this.playerModels && this.playerModels.kicker && this.playerModels.kicker.group) {
       const kPos = this.playerModels.kicker.group.position;
@@ -938,7 +962,12 @@ class Game {
 
     const basePower = 23 + (dragDistance / 16);
     const power = THREE.MathUtils.clamp(basePower * powerMultiplier, 23, 44);
-    const curl = this.currentFalso * curlMultiplier;
+    const autoFoot = this.getAutoFoot(dx);
+    let effectiveFalso = this.currentFalso;
+    if (this.shotType === 'trivela' && Math.abs(effectiveFalso) < 0.05) {
+      effectiveFalso = (autoFoot === 'R') ? 0.65 : -0.65;
+    }
+    const curl = effectiveFalso * curlMultiplier;
 
     return {
       dirX,
@@ -947,6 +976,7 @@ class Game {
       targetY: dirY * 2.5,
       power,
       curl,
+      foot: autoFoot,
       isTrivela: this.isTrivelaActive()
     };
   }
@@ -1780,9 +1810,6 @@ class Game {
       if (e.code === 'KeyR') {
         this.retryCurrentScenario();
       }
-      if (e.code === 'KeyT') {
-        this.toggleFoot();
-      }
       if (e.code === 'KeyG') {
         this.toggleShotType();
       }
@@ -1830,11 +1857,9 @@ class Game {
     const fReset = document.getElementById('btn-falso-reset');
     if (fReset) fReset.addEventListener('click', () => this.setFalso(0));
 
-    // Vuruş Ayağı, Şut Tipi, Co-op Pas/Şut ve Kamera Arayüz Butonları
+    // Şut Tipi, Co-op Pas/Şut ve Kamera Arayüz Butonları
     const btnCoopMode = document.getElementById('btn-coop-action-mode');
     if (btnCoopMode) btnCoopMode.addEventListener('click', () => this.toggleCoopActionMode());
-    const btnFoot = document.getElementById('btn-toggle-foot');
-    if (btnFoot) btnFoot.addEventListener('click', () => this.toggleFoot());
     const btnShot = document.getElementById('btn-toggle-shottype');
     if (btnShot) btnShot.addEventListener('click', () => this.toggleShotType());
     const btnCam = document.getElementById('btn-cycle-camera');
@@ -1874,6 +1899,7 @@ class Game {
 
   setFalso(val) {
     this.currentFalso = THREE.MathUtils.clamp(Math.round(val * 10) / 10, -1.2, 1.2);
+    this.syncAutoFoot();
     this.updateHUDControls();
     this.updateFalsoDisplay();
     if (this.isAiming) {
@@ -1886,26 +1912,29 @@ class Game {
     if (!textEl) return;
     const f = this.currentFalso;
     const isTrivela = this.isTrivelaActive();
+    const autoFoot = this.getAutoFoot();
 
     if (isTrivela) {
-      const footLabel = (this.currentFoot === 'R') ? 'SAĞ DIŞ (TRİVELA) [QUARESMA]' : 'SOL DIŞ (TRİVELA) [MODRIC]';
-      textEl.innerText = `🌪️ ${footLabel} (%${Math.round(Math.abs(f) * 100 || 80)})`;
+      const effF = Math.abs(f) >= 0.05 ? f : (autoFoot === 'R' ? 0.65 : -0.65);
+      const footLabel = (autoFoot === 'R') ? 'SAĞ DIŞ (TRİVELA) [QUARESMA]' : 'SOL DIŞ (TRİVELA) [MODRIC]';
+      textEl.innerText = `🌪️ ${footLabel} (%${Math.round(Math.abs(effF) * 100)})`;
       textEl.style.color = "#00ff88";
       textEl.style.textShadow = "0 0 12px rgba(0, 255, 136, 0.85)";
     } else if (this.shotType === 'power') {
-      textEl.innerText = `⚡ SERT ÜST VURUŞ / FÜZE (DÜZ MERKEZ)`;
+      const pct = Math.abs(f) >= 0.05 ? ` · %${Math.round(Math.abs(f) * 100)} KAVİS` : ' (DÜZ MERKEZ)';
+      textEl.innerText = `⚡ SERT ÜST VURUŞ / FÜZE${pct}`;
       textEl.style.color = "#ff3366";
       textEl.style.textShadow = "0 0 12px rgba(255, 51, 102, 0.85)";
     } else if (Math.abs(f) < 0.05) {
-      textEl.innerText = "DÜZ VURUŞ (FALSO YOK)";
+      textEl.innerText = "🎯 PLASE VURUŞ (DÜZ / FALSO YOK)";
       textEl.style.color = "#cbd5e1";
       textEl.style.textShadow = "none";
     } else if (f < 0) {
-      textEl.innerText = `⟲ SOLA KAVİS (%${Math.round(Math.abs(f) * 100)}) [ROBERTO CARLOS]`;
+      textEl.innerText = `⟲ SAĞ İÇ PLASE → SOLA KAVİS (%${Math.round(Math.abs(f) * 100)}) [BECKHAM]`;
       textEl.style.color = "#00f2fe";
       textEl.style.textShadow = "none";
     } else {
-      textEl.innerText = `SAĞA KAVİS (%${Math.round(f * 100)}) [BECKHAM] ⟳`;
+      textEl.innerText = `SOL İÇ PLASE → SAĞA KAVİS (%${Math.round(f * 100)}) [MESSI] ⟳`;
       textEl.style.color = "#f1c40f";
       textEl.style.textShadow = "none";
     }
@@ -1932,7 +1961,8 @@ class Game {
     this.shotCooldown = true;
     this.hasBallPossession = false;
 
-    const { dirX, dirY, targetX, targetY, power, curl, isTrivela } = this.computeShotParams(dx, dy);
+    const { dirX, dirY, targetX, targetY, power, curl, isTrivela, foot } = this.computeShotParams(dx, dy);
+    this.currentFoot = foot;
 
     if (this.crosshair) this.crosshair.material.opacity = 0;
 
@@ -2115,7 +2145,7 @@ class Game {
 
     if (this.passTargetRing) this.passTargetRing.material.opacity = 0;
 
-    const { dirX, dirY, targetX, targetY, power, isTrivela } = this.computeShotParams(dx, dy);
+    const { dirX, dirY, targetX, targetY, power, curl, isTrivela } = this.computeShotParams(dx, dy);
     const targetZ = 0;
 
     // Nişan alırken forvetin gövdesi ve yüzü doğrudan hedefe döner
@@ -2141,7 +2171,7 @@ class Game {
 
     const toTarget = new THREE.Vector3(targetX - bPos.x, targetY - bPos.y, targetZ - bPos.z);
     const flightTime = toTarget.length() / (power || 26);
-    const curveAccelX = this.currentFalso * 10.5;
+    const curveAccelX = isTrivela ? curl * 13.5 : (this.shotType === 'power' ? curl * 4.8 : curl * 10.5);
 
     const points = [];
     const steps = 30;
@@ -2431,7 +2461,7 @@ class Game {
       } else if (this.isCoopMatch) {
         hintEl.innerHTML = `🏃 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Koş | 🎯 <kbd>Space</kbd>/<kbd>X</kbd> Yönlü Pas | <kbd>P</kbd> Pas/Şut Modu | 🖱️ Sol Tık Sürükle: Nişan/Pas | Sağ Tık: Kamera`;
       } else {
-        hintEl.innerHTML = `⚽ <b>FRİKİK / PENALTI:</b> Fareyle sol tık basılı tutup çekerek nişan al, bırak! | <kbd>T</kbd> Ayak | <kbd>G</kbd> Vuruş Tipi | <kbd>C</kbd> Kamera | <kbd>Q</kbd>/<kbd>E</kbd> Falso`;
+        hintEl.innerHTML = `⚽ <b>FRİKİK / PENALTI:</b> Fareyle sol tık basılı tutup çekerek nişan al, bırak! | <kbd>G</kbd> Vuruş Tipi | <kbd>C</kbd> Kamera | <kbd>Q</kbd>/<kbd>E</kbd> Falso`;
       }
     }
   }
@@ -2552,7 +2582,13 @@ class Game {
 
     const basePower = 24 + powerRatio * 16;
     const power = THREE.MathUtils.clamp(basePower * powerMult, 23, 44);
-    const curl = this.currentFalso * curlMultiplier;
+    const shotFoot = this.getAutoFoot(dx);
+    this.currentFoot = shotFoot;
+    let effectiveFalso = this.currentFalso;
+    if (this.shotType === 'trivela' && Math.abs(effectiveFalso) < 0.05) {
+      effectiveFalso = (shotFoot === 'R') ? 0.65 : -0.65;
+    }
+    const curl = effectiveFalso * curlMultiplier;
     const isTrivela = this.isTrivelaActive();
 
     if (this.crosshair) this.crosshair.material.opacity = 0;
