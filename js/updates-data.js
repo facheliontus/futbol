@@ -1,6 +1,52 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v20",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 15:14:02",
+    "title": "Online oyuncu adi liderlik tablosuyla otomatik esitlendi",
+    "summary": "2 dosya güncellendi (+28 / -4 satır).",
+    "highlights": [
+      "[Güncellendi] js/online.js (+7/-2) — İçerik düzenlemesi: if (window.careerManager) {",
+      "[Güncellendi] js/ui.js (+21/-2) — İçerik düzenlemesi: if (pNameInput && this.career && this.career.player && (!pNameInput.value.trim() || p..."
+    ],
+    "stats": {
+      "filesChanged": 2,
+      "filesAdded": 0,
+      "filesModified": 2,
+      "filesDeleted": 0,
+      "linesAdded": 28,
+      "linesRemoved": 4
+    },
+    "files": [
+      {
+        "path": "js/online.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 7,
+        "removed": 2,
+        "details": [
+          "İçerik düzenlemesi: if (window.careerManager) {"
+        ]
+      },
+      {
+        "path": "js/ui.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 21,
+        "removed": 2,
+        "details": [
+          "İçerik düzenlemesi: if (pNameInput && this.career && this.career.player && (!pNameInput.value.trim() || p..."
+        ]
+      }
+    ]
+  },
+  {
     "version": "v19",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",

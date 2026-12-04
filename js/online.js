@@ -834,8 +834,13 @@ class OnlineManager {
           else this.updateOnlineScoreDisplay();
           if (this.gameMode === 'freekick') this.updateFreekickTrackerUI();
         }
-        if (data.careerProfile && window.careerManager) {
-          window.careerManager.addOrUpdateOnlinePeer(data.careerProfile);
+        if (window.careerManager) {
+          const peerProfile = data.careerProfile
+            ? { ...data.careerProfile, name: data.name || data.careerProfile.name }
+            : (data.name ? { id: data.senderId, name: data.name, club: 'Online Rakip', ovr: 76, money: 45000 } : null);
+          if (peerProfile) {
+            window.careerManager.addOrUpdateOnlinePeer(peerProfile);
+          }
         }
         break;
 

@@ -122,8 +122,8 @@ class UIManager {
       btnOpenOnline.addEventListener('click', () => {
         onlineModal.classList.remove('hidden');
         const pNameInput = document.getElementById('input-online-player-name');
-        if (pNameInput && !pNameInput.value.trim() && this.career && this.career.player) {
-          pNameInput.value = this.career.player.name || '';
+        if (pNameInput && this.career && this.career.player && (!pNameInput.value.trim() || pNameInput.value.trim() === 'Yıldız Golcü')) {
+          pNameInput.value = this.career.player.name || 'Yıldız Golcü';
         }
       });
     }
@@ -190,10 +190,28 @@ class UIManager {
     }
 
     // 8. Online Oda Kur Butonu
+    const syncOnlineNameToCareer = (rawName) => {
+      const cleanName = String(rawName || '').trim();
+      if (!cleanName || cleanName === 'Yıldız Golcü' || cleanName === 'Ev Sahibi' || cleanName === 'Misafir') return;
+      if (!this.career) return;
+      if (this.career.player) {
+        if (this.career.player.name !== cleanName) {
+          this.career.player.name = cleanName;
+          this.career.saveProfile();
+          this.updatePlayerHUD();
+          this.career.syncWithGlobalCloud();
+        }
+      } else {
+        this.career.createProfile(cleanName, 'ST', 10, 'anadolu', 'R');
+        this.updatePlayerHUD();
+      }
+    };
+
     const btnCreateRoom = document.getElementById('btn-create-room-action');
     if (btnCreateRoom) {
       btnCreateRoom.addEventListener('click', () => {
         const pName = document.getElementById('input-online-player-name').value || 'Ev Sahibi';
+        syncOnlineNameToCareer(pName);
         if (window.onlineManager) {
           window.onlineManager.createRoom(pName);
         }
@@ -219,6 +237,7 @@ class UIManager {
     if (btnJoinRoom) {
       btnJoinRoom.addEventListener('click', () => {
         const pName = document.getElementById('input-online-player-name').value || 'Misafir';
+        syncOnlineNameToCareer(pName);
         const code = (inputJoinCode ? inputJoinCode.value : '').trim().toUpperCase();
         if (window.onlineManager) {
           window.onlineManager.joinRoom(code, pName);
