@@ -77,6 +77,7 @@ const COOP_SCENARIOS = [
     curl: 0.2,
     flightDuration: 0.95,
     hasWall: true,
+    isFreeKick: true,
     roleTitle1: '🧠 ASİSTÇİ (FRİKİKÇİ)',
     roleDesc1: 'Baraja vurmak yerine boşa kaçan arkadaşına pası aktar!',
     roleTitle2: '⚡ BİTİRİCİ (GİZLİ GOLCÜ)',

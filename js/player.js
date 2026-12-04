@@ -767,27 +767,8 @@ class PlayerModels {
     visualGroup.add(rightLeg);
 
     // 5. Kollar & Sporcu Bilekliği
-    const armMat = new THREE.MeshStandardMaterial({ color: jerseyColorHex, roughness: 0.5 });
-    const wristbandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-    const armGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.52, 10);
-
-    const leftArmGroup = new THREE.Group();
-    leftArmGroup.position.set(-0.34, 1.45, 0);
-    const lArm = new THREE.Mesh(armGeo, armMat);
-    lArm.position.y = -0.24;
-    leftArmGroup.add(lArm);
+    const { leftArmGroup, rightArmGroup } = this.createAthleticArms(jerseyColorHex, true);
     visualGroup.add(leftArmGroup);
-
-    const rightArmGroup = new THREE.Group();
-    rightArmGroup.position.set(0.34, 1.45, 0);
-    const rArm = new THREE.Mesh(armGeo, armMat);
-    rArm.position.y = -0.24;
-    rightArmGroup.add(rArm);
-
-    // Sağ Bilekte Havlu Sporcu Bandajı
-    const rWristband = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.07, 12), wristbandMat);
-    rWristband.position.y = -0.42;
-    rightArmGroup.add(rWristband);
     visualGroup.add(rightArmGroup);
 
     // Baş Üstünde Oyuncu İsim Etiketi
@@ -821,6 +802,7 @@ class PlayerModels {
       group: group,
       visualGroup: visualGroup,
       torso: torsoData.group,
+      bodyGroup: torsoData.group,
       head: head,
       leftLegGroup: leftLeg,
       rightLegGroup: rightLeg,
@@ -829,11 +811,62 @@ class PlayerModels {
       labelSprite: labelSprite,
       preferredFoot: preferredFoot,
       isKicking: false,
+      _animInterval: null,
       runCycle: 0
     };
 
     this.createKickZoneIndicator();
     return this.kicker;
+  }
+
+  /**
+   * Oyuncu kollarını (sol/sağ) oluşturur; tüm karakter tiplerinde ortak kullanılır.
+   */
+  createAthleticArms(jerseyColorHex = 0xe74c3c, hasWristband = false) {
+    const armMat = new THREE.MeshStandardMaterial({ color: jerseyColorHex, roughness: 0.5 });
+    const armGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.52, 10);
+
+    const leftArmGroup = new THREE.Group();
+    leftArmGroup.position.set(-0.34, 1.45, 0);
+    const lArm = new THREE.Mesh(armGeo, armMat);
+    lArm.position.y = -0.24;
+    leftArmGroup.add(lArm);
+
+    const rightArmGroup = new THREE.Group();
+    rightArmGroup.position.set(0.34, 1.45, 0);
+    const rArm = new THREE.Mesh(armGeo, armMat);
+    rArm.position.y = -0.24;
+    rightArmGroup.add(rArm);
+
+    if (hasWristband) {
+      const wristbandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+      const rWristband = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.07, 12), wristbandMat);
+      rWristband.position.y = -0.42;
+      rightArmGroup.add(rWristband);
+    }
+
+    return { leftArmGroup, rightArmGroup };
+  }
+
+  /**
+   * Karakter üzerinde devam eden vuruş/animasyon zamanlayıcısını güvenli şekilde sıfırlar.
+   */
+  stopCharacterAnimation(char) {
+    if (!char) return;
+    if (char._animInterval) {
+      clearInterval(char._animInterval);
+      char._animInterval = null;
+    }
+    char.isKicking = false;
+    if (char.group) {
+      char.group.position.y = 0.11;
+      char.group.rotation.z = 0;
+    }
+    if (char.leftLegGroup) char.leftLegGroup.rotation.set(0, 0, 0);
+    if (char.rightLegGroup) char.rightLegGroup.rotation.set(0, 0, 0);
+    if (char.leftArmGroup) char.leftArmGroup.rotation.set(0, 0, 0);
+    if (char.rightArmGroup) char.rightArmGroup.rotation.set(0, 0, 0);
+    if (char.head) char.head.rotation.set(0, 0, 0);
   }
 
   // ==========================================================
@@ -845,6 +878,7 @@ class PlayerModels {
       if (typeof onImpactCallback === 'function') onImpactCallback();
       return;
     }
+    this.stopCharacterAnimation(char);
     char.isKicking = true;
 
     const isRight = (preferredFoot === 'R');
@@ -853,38 +887,36 @@ class PlayerModels {
     const oppositeArm = isRight ? char.leftArmGroup : char.rightArmGroup;
 
     let t = 0;
-    const animInterval = setInterval(() => {
+    char._animInterval = setInterval(() => {
       t += 0.08;
 
       if (t < 0.38) {
-        // Geriye gerilme (Wind-up)
         const p = t / 0.38;
-        kickLeg.rotation.x = -Math.sin(p * (Math.PI / 2)) * 1.25;
-        plantLeg.rotation.x = 0.2 * p;
-        oppositeArm.rotation.x = 0.7 * p;
+        if (kickLeg) kickLeg.rotation.x = -Math.sin(p * (Math.PI / 2)) * 1.25;
+        if (plantLeg) plantLeg.rotation.x = 0.2 * p;
+        if (oppositeArm) oppositeArm.rotation.x = 0.7 * p;
       } else if (t < 0.68) {
-        // Topa doğru patlama ve vuruş
         const progress = (t - 0.38) / 0.30;
-        kickLeg.rotation.x = -1.25 + (progress * 2.65);
-        plantLeg.rotation.x = 0.2 * (1 - progress);
+        if (kickLeg) kickLeg.rotation.x = -1.25 + (progress * 2.65);
+        if (plantLeg) plantLeg.rotation.x = 0.2 * (1 - progress);
         if (progress >= 0.45 && onImpactCallback) {
-          try { onImpactCallback(); } catch(err) { console.error("Kick callback error:", err); }
+          try { onImpactCallback(); } catch (err) { console.error("Kick callback error:", err); }
           onImpactCallback = null;
         }
       } else if (t < 1.0) {
-        // Takip salınımı (Follow-through)
         const progress = (t - 0.68) / 0.32;
-        kickLeg.rotation.x = 1.4 * (1 - progress);
-        oppositeArm.rotation.x = 0.7 * (1 - progress);
+        if (kickLeg) kickLeg.rotation.x = 1.4 * (1 - progress);
+        if (oppositeArm) oppositeArm.rotation.x = 0.7 * (1 - progress);
       } else {
-        clearInterval(animInterval);
+        clearInterval(char._animInterval);
+        char._animInterval = null;
         if (onImpactCallback) {
-          try { onImpactCallback(); } catch(err) { console.error("Kick safety callback:", err); }
+          try { onImpactCallback(); } catch (err) { console.error("Kick safety callback:", err); }
           onImpactCallback = null;
         }
-        kickLeg.rotation.x = 0;
-        plantLeg.rotation.x = 0;
-        oppositeArm.rotation.x = 0;
+        if (kickLeg) kickLeg.rotation.x = 0;
+        if (plantLeg) plantLeg.rotation.x = 0;
+        if (oppositeArm) oppositeArm.rotation.x = 0;
         char.isKicking = false;
       }
     }, 20);
@@ -917,6 +949,7 @@ class PlayerModels {
       if (typeof onImpactCallback === 'function') onImpactCallback();
       return;
     }
+    this.stopCharacterAnimation(char);
     char.isKicking = true;
 
     const isRight = (preferredFoot === 'R');
@@ -927,55 +960,60 @@ class PlayerModels {
     const startRotZ = char.group.rotation.z;
     let t = 0;
 
-    const animInterval = setInterval(() => {
+    char._animInterval = setInterval(() => {
       t += 0.075;
 
       if (t < 0.4) {
-        // 1. Destek ayağı açılı basılır, gövde aksi yöne yatar (Trivela Lean)
         const p = t / 0.4;
         const leanAngle = isRight ? 0.42 : -0.42;
         char.group.rotation.z = startRotZ + (leanAngle * p);
 
-        // Vuran bacak arkaya ve dışa doğru gerilir
-        kickLeg.rotation.x = -Math.sin(p * (Math.PI / 2)) * 1.35;
-        kickLeg.rotation.y = isRight ? -0.35 * p : 0.35 * p;
-        kickLeg.rotation.z = isRight ? -0.28 * p : 0.28 * p;
+        if (kickLeg) {
+          kickLeg.rotation.x = -Math.sin(p * (Math.PI / 2)) * 1.35;
+          kickLeg.rotation.y = isRight ? -0.35 * p : 0.35 * p;
+          kickLeg.rotation.z = isRight ? -0.28 * p : 0.28 * p;
+        }
 
-        // Denge kolu havalanır
-        balanceArm.rotation.x = 0.9 * p;
-        balanceArm.rotation.z = isRight ? -0.5 * p : 0.5 * p;
+        if (balanceArm) {
+          balanceArm.rotation.x = 0.9 * p;
+          balanceArm.rotation.z = isRight ? -0.5 * p : 0.5 * p;
+        }
       } else if (t < 0.7) {
-        // 2. Dış yüzeyle topu kamçılayarak geçiş (The Trivela Whip Stroke)
         const p = (t - 0.4) / 0.3;
-        kickLeg.rotation.x = -1.35 + (p * 2.85);
-        kickLeg.rotation.y = isRight ? -0.35 + (p * 0.7) : 0.35 - (p * 0.7);
-        kickLeg.rotation.z = isRight ? -0.28 + (p * 0.5) : 0.28 - (p * 0.5);
+        if (kickLeg) {
+          kickLeg.rotation.x = -1.35 + (p * 2.85);
+          kickLeg.rotation.y = isRight ? -0.35 + (p * 0.7) : 0.35 - (p * 0.7);
+          kickLeg.rotation.z = isRight ? -0.28 + (p * 0.5) : 0.28 - (p * 0.5);
+        }
 
-        // Tam temas anı
         if (p >= 0.45 && onImpactCallback) {
           try { onImpactCallback(); } catch(err) { console.error("Trivela onImpact error:", err); }
           onImpactCallback = null;
         }
       } else if (t < 1.05) {
-        // 3. Takip salınımı ve gövdenin toparlanması
         const p = (t - 0.7) / 0.35;
         const leanAngle = isRight ? 0.42 : -0.42;
         char.group.rotation.z = startRotZ + leanAngle * (1 - p);
-        kickLeg.rotation.x = 1.5 * (1 - p);
-        kickLeg.rotation.y = 0;
-        kickLeg.rotation.z = 0;
-        balanceArm.rotation.x = 0.9 * (1 - p);
-        balanceArm.rotation.z = 0;
+        if (kickLeg) {
+          kickLeg.rotation.x = 1.5 * (1 - p);
+          kickLeg.rotation.y = 0;
+          kickLeg.rotation.z = 0;
+        }
+        if (balanceArm) {
+          balanceArm.rotation.x = 0.9 * (1 - p);
+          balanceArm.rotation.z = 0;
+        }
       } else {
-        clearInterval(animInterval);
+        clearInterval(char._animInterval);
+        char._animInterval = null;
         if (onImpactCallback) {
           try { onImpactCallback(); } catch(err) { console.error("Trivela safety callback:", err); }
           onImpactCallback = null;
         }
         char.group.rotation.z = startRotZ;
-        kickLeg.rotation.set(0, 0, 0);
-        plantLeg.rotation.set(0, 0, 0);
-        balanceArm.rotation.set(0, 0, 0);
+        if (kickLeg) kickLeg.rotation.set(0, 0, 0);
+        if (plantLeg) plantLeg.rotation.set(0, 0, 0);
+        if (balanceArm) balanceArm.rotation.set(0, 0, 0);
         char.isKicking = false;
       }
     }, 20);
@@ -988,17 +1026,18 @@ class PlayerModels {
       if (typeof onImpactCallback === 'function') onImpactCallback();
       return;
     }
+    this.stopCharacterAnimation(char);
     char.isKicking = true;
 
     let t = 0;
-    const interval = setInterval(() => {
+    char._animInterval = setInterval(() => {
       t += 0.07;
       if (t < 0.4) {
         char.group.position.y = 0.11 + Math.sin(t / 0.4 * (Math.PI / 2)) * 0.65;
-        char.rightLegGroup.rotation.x = -1.4;
+        if (char.rightLegGroup) char.rightLegGroup.rotation.x = -1.4;
       } else if (t < 0.75) {
         const p = (t - 0.4) / 0.35;
-        char.rightLegGroup.rotation.x = -1.4 + (p * 2.8);
+        if (char.rightLegGroup) char.rightLegGroup.rotation.x = -1.4 + (p * 2.8);
         if (p >= 0.45 && onImpactCallback) {
           try { onImpactCallback(); } catch(e) {}
           onImpactCallback = null;
@@ -1006,15 +1045,16 @@ class PlayerModels {
       } else if (t < 1.05) {
         const p = (t - 0.75) / 0.3;
         char.group.position.y = 0.11 + 0.65 * (1 - p);
-        char.rightLegGroup.rotation.x = 1.4 * (1 - p);
+        if (char.rightLegGroup) char.rightLegGroup.rotation.x = 1.4 * (1 - p);
       } else {
-        clearInterval(interval);
+        clearInterval(char._animInterval);
+        char._animInterval = null;
         if (onImpactCallback) {
           try { onImpactCallback(); } catch(e) {}
           onImpactCallback = null;
         }
         char.group.position.y = 0.11;
-        char.rightLegGroup.rotation.x = 0;
+        if (char.rightLegGroup) char.rightLegGroup.rotation.x = 0;
         char.isKicking = false;
       }
     }, 20);
@@ -1027,16 +1067,17 @@ class PlayerModels {
       if (typeof onImpactCallback === 'function') onImpactCallback();
       return;
     }
+    this.stopCharacterAnimation(char);
     char.isKicking = true;
 
     let t = 0;
-    const interval = setInterval(() => {
+    char._animInterval = setInterval(() => {
       t += 0.08;
       if (t < 0.5) {
         char.group.position.y = 0.11 + Math.sin(t / 0.5 * (Math.PI / 2)) * 0.75;
-        char.head.rotation.x = -0.35;
+        if (char.head) char.head.rotation.x = -0.35;
       } else if (t < 0.75) {
-        char.head.rotation.x = 0.55;
+        if (char.head) char.head.rotation.x = 0.55;
         if (onImpactCallback) {
           try { onImpactCallback(); } catch(e) {}
           onImpactCallback = null;
@@ -1044,15 +1085,16 @@ class PlayerModels {
       } else if (t < 1.05) {
         const p = (t - 0.75) / 0.3;
         char.group.position.y = 0.11 + 0.75 * (1 - p);
-        char.head.rotation.x = 0.55 * (1 - p);
+        if (char.head) char.head.rotation.x = 0.55 * (1 - p);
       } else {
-        clearInterval(interval);
+        clearInterval(char._animInterval);
+        char._animInterval = null;
         if (onImpactCallback) {
           try { onImpactCallback(); } catch(e) {}
           onImpactCallback = null;
         }
         char.group.position.y = 0.11;
-        char.head.rotation.x = 0;
+        if (char.head) char.head.rotation.x = 0;
         char.isKicking = false;
       }
     }, 20);
@@ -1458,18 +1500,26 @@ class PlayerModels {
     visualGroup.add(lLeg);
     visualGroup.add(rLeg);
 
+    const { leftArmGroup, rightArmGroup } = this.createAthleticArms(jerseyColorHex, false);
+    visualGroup.add(leftArmGroup);
+    visualGroup.add(rightArmGroup);
+
     group.position.copy(pos);
-    group.lookAt(0, 0.11, 0);
+    group.rotation.set(0, Math.atan2(-pos.x, -pos.z), 0);
     this.scene.add(group);
 
     this.teammate = {
       group: group,
       visualGroup: visualGroup,
       torso: torsoData.group,
+      bodyGroup: torsoData.group,
       head: head,
       leftLegGroup: lLeg,
       rightLegGroup: rLeg,
+      leftArmGroup: leftArmGroup,
+      rightArmGroup: rightArmGroup,
       isKicking: false,
+      _animInterval: null,
       runCycle: 0
     };
     return this.teammate;
@@ -1601,8 +1651,12 @@ class PlayerModels {
     visualGroup.add(lLeg);
     visualGroup.add(rLeg);
 
+    const { leftArmGroup, rightArmGroup } = this.createAthleticArms(jerseyColorHex, false);
+    visualGroup.add(leftArmGroup);
+    visualGroup.add(rightArmGroup);
+
     group.position.copy(pos);
-    group.rotation.set(0, 0, 0);
+    group.rotation.set(0, Math.atan2(-pos.x, -pos.z), 0);
     this.scene.add(group);
 
     return {
@@ -1613,11 +1667,16 @@ class PlayerModels {
       head: head,
       leftLegGroup: lLeg,
       rightLegGroup: rLeg,
+      leftArmGroup: leftArmGroup,
+      rightArmGroup: rightArmGroup,
+      labelSprite: torsoData.labelSprite || null,
       runCycle: 0
     };
   }
 
   clearAll() {
+    this.stopCharacterAnimation(this.kicker);
+    this.stopCharacterAnimation(this.teammate);
     if (this.goalkeeper) this.scene.remove(this.goalkeeper.group);
     if (this.kicker) {
       this.scene.remove(this.kicker.group);

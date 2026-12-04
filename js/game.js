@@ -35,12 +35,14 @@ class Game {
     this.coopRole = 'passer'; // 'passer' veya 'shooter'
     this.coopScenario = null;
     this.coopState = 'waiting_pass'; // 'waiting_pass', 'passing', 'ready_to_shoot', 'shot_taken'
+    this.coopActionMode = 'pass'; // 'pass' (yönlü pas) veya 'shoot' (kaleye şut)
     this.hasBallPossession = false;
 
     // 360 Serbest Kamera ve Çalım (FIFA / PES Tarzı)
     this.cameraYaw = 0; // Yatay kamera açısı
     this.cameraPitch = 0.22; // Dikey açı
     this.cameraDistance = 6.8;
+    this.isOrbiting = false;
     this.isSkillMoving = false;
     this.skillMoveCooldown = false;
     this.lastMouseX = null;
@@ -137,6 +139,19 @@ class Game {
     this.crosshair = new THREE.Mesh(crossGeo, crossMat);
     this.crosshair.position.set(0, 1.2, 0.05);
     this.scene.add(this.crosshair);
+
+    // 6.5 Yönlü Pas İniş Halkası (Zemin üzerinde pasın düşeceği yeri gösterir)
+    const passRingGeo = new THREE.RingGeometry(0.45, 0.65, 28);
+    const passRingMat = new THREE.MeshBasicMaterial({
+      color: 0x00ff88,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0
+    });
+    this.passTargetRing = new THREE.Mesh(passRingGeo, passRingMat);
+    this.passTargetRing.rotation.x = -Math.PI / 2;
+    this.passTargetRing.position.set(0, 0.03, 14);
+    this.scene.add(this.passTargetRing);
 
     // 7. Kaleci Eldiven Hedef Göstergesi (Kaleci Modunda Fareyi Takip Eden 3D Reticle)
     this.gkReticleGroup = new THREE.Group();
@@ -301,8 +316,10 @@ class Game {
   // FORVETİN VURUŞ DURUŞUNU SEÇİLEN AYAĞA GÖRE AYARLA
   repositionKickerStance() {
     if (!this.playerModels || !this.playerModels.kicker || !this.ball) return;
+    if (this.isCoopMatch || this.isHumanGoalkeeper()) return;
     const bPos = this.ball.position;
     const footOffsetX = (this.currentFoot === 'R') ? -0.65 : 0.65;
+    const kickerPos = new THREE.Vector3(bPos.x + footOffsetX, 0.11, bPos.z + 1.85);
     this.playerModels.kicker.group.position.copy(kickerPos);
     const stanceAngle = Math.atan2(-kickerPos.x, -kickerPos.z);
     this.playerModels.kicker.group.rotation.set(0, stanceAngle, 0);
@@ -352,9 +369,11 @@ class Game {
   // YENİ POZİSYON / SENARYO YÜKLE (FRİKİK VE PENALTI SET-PIECE)
   setupScenario(scenario) {
     this.isCoopMatch = false;
+    this.updateCoopActionModeUI();
     this.updateMobileControlsVisibility();
     this.currentScenario = scenario;
     this.shotCooldown = false;
+    clearTimeout(this.shotSafetyTimer);
     this.timeScale = 1.0;
 
     this.playerModels.clearAll();
@@ -501,47 +520,63 @@ class Game {
     this.coopRole = myRole; // 'passer' veya 'shooter'
     this.coopScenario = scen;
     this.coopState = 'waiting_pass';
+    this.coopActionMode = (myRole === 'passer') ? 'pass' : 'shoot';
     this.shotCooldown = false;
+    clearTimeout(this.shotSafetyTimer);
     this.timeScale = 1.0;
     this.hasBallPossession = (myRole === 'passer');
+    this.cameraYaw = 0;
+    this.cameraPitch = 0.24;
+    this.cameraDistance = 7.4;
 
     this.playerModels.clearAll();
+    this.clearAimLine();
 
     // Bot Kaleci Oluştur (Yüksek Performanslı AI Kaleci)
     this.playerModels.createGoalkeeper(0x27ae60);
 
-    // Varsa Baraj Kur
-    if (scen.hasWall) {
-      const wallX = scen.passerPos.x * 0.4;
-      const wallZ = (scen.passerPos.z + 0) * 0.65;
-      this.playerModels.createWall(new THREE.Vector3(wallX, 0.11, wallZ), 3, 0x34495e);
-    }
-
     const passerPos = new THREE.Vector3(scen.passerPos.x, scen.passerPos.y, scen.passerPos.z);
     const shooterPos = new THREE.Vector3(scen.shooterPos.x, scen.shooterPos.y, scen.shooterPos.z);
 
+    // Varsa Baraj Kur (Top ile kale arasında gerçekçi 9.15m mesafe ve yön)
+    if (scen.hasWall) {
+      const wallX = scen.passerPos.x * 0.55;
+      const wallZ = Math.max(5.8, scen.passerPos.z - 9.15);
+      this.playerModels.createWall(new THREE.Vector3(wallX, 0.11, wallZ), 3, 0x34495e, passerPos);
+    }
+
     const club = this.career.getCurrentClub();
     const myColor = parseInt(club.colors.primary.replace('#', '0x')) || 0xe74c3c;
+    const cosmetics = {
+      hair: (this.career && this.career.player) ? this.career.player.equippedHair : 'hair_fade',
+      boot: (this.career && this.career.player) ? this.career.player.equippedBoot : 'boot_copa',
+      kit: (this.career && this.career.player) ? this.career.player.equippedKit : 'kit_club'
+    };
 
     if (myRole === 'passer') {
       // Pasör sensin: kicker senin karakterin (passerPos), teammate arkadaşın (shooterPos)
-      this.playerModels.createKicker(passerPos, myColor, this.career.player.jerseyNumber || 10);
+      this.playerModels.createKicker(passerPos, myColor, this.career.player.jerseyNumber || 10, this.career.player.name || 'PASÖR', this.currentFoot, cosmetics);
       this.playerModels.createTeammate(shooterPos, myColor, 9, 'ARKADAŞIN (FORVET)');
       this.ball.reset(new THREE.Vector3(passerPos.x, this.ball.radius, passerPos.z));
       this.hasBallPossession = true;
-      this.showGoalBanner("⚽ TOP SENDE! WASD İLE POZİSYON AL, BOŞLUK VEYA FAREYLE PAS AT!");
+      this.showGoalBanner(scen.isFreeKick
+        ? "🎯 FRİKİK! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE] KULLAN!"
+        : "⚽ TOP SENDE! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE]!"
+      );
     } else {
       // Şutör sensin: kicker senin karakterin (shooterPos), teammate pasör arkadaşın (passerPos)
-      this.playerModels.createKicker(shooterPos, myColor, this.career.player.jerseyNumber || 9);
+      this.playerModels.createKicker(shooterPos, myColor, this.career.player.jerseyNumber || 9, this.career.player.name || 'GOLCÜ', this.currentFoot, cosmetics);
       this.playerModels.createTeammate(passerPos, myColor, 10, 'ARKADAŞIN (PASÖR)');
       this.ball.reset(new THREE.Vector3(passerPos.x, this.ball.radius, passerPos.z));
       this.hasBallPossession = false;
-      this.showGoalBanner("🏃 ARKADAŞIN PAS AÇIYOR! WASD İLE CEZA SAHASINDA BOŞA KAÇ!");
+      this.showGoalBanner("🏃 ARKADAŞIN PAS HAZIRLIYOR! WASD İLE CEZA SAHASINDA BOŞA KAÇ!");
     }
 
-    // Rakip AI Defans Oyuncuları (2 Adet Stoper)
-    const def1Pos = new THREE.Vector3(-3.4, 0.11, 14.5);
-    const def2Pos = new THREE.Vector3(3.4, 0.11, 16.5);
+    // Rakip AI Defans Oyuncuları (Frikikse 9.15m geride bekler, üstüne gelmez!)
+    const isFK = !!(scen.isFreeKick || scen.hasWall);
+    const maxDefZ = isFK ? Math.max(7.0, scen.passerPos.z - 9.5) : 13.5;
+    const def1Pos = new THREE.Vector3(-3.8, 0.11, Math.min(11.5, maxDefZ));
+    const def2Pos = new THREE.Vector3(3.8, 0.11, Math.min(13.0, maxDefZ));
     this.playerModels.createDefenders([def1Pos, def2Pos], 0x1e3a8a);
 
     if (this.gkReticleGroup) this.gkReticleGroup.visible = false;
@@ -549,6 +584,8 @@ class Game {
     const fBar = document.querySelector('.falso-control-bar');
     if (fBar) fBar.style.display = 'flex';
 
+    this.updateCoopActionModeUI();
+    this.updateHUDControls();
     this.updateControlHint();
   }
 
@@ -558,19 +595,29 @@ class Game {
     this.hasBallPossession = false;
     this.shotCooldown = true;
     this.coopState = 'passing';
+    this.clearAimLine();
 
-    this.playerModels.triggerKickAnimation(() => {
+    // Pasör gövdesini pas hedefine çevir
+    if (this.playerModels && this.playerModels.kicker && this.playerModels.kicker.group) {
+      const kPos = this.playerModels.kicker.group.position;
+      const passAngle = Math.atan2(targetPos.x - kPos.x, targetPos.z - kPos.z);
+      this.playerModels.kicker.group.rotation.y = passAngle;
+    }
+
+    const animCallback = () => {
       this.ball.passTo(targetPos, flightDuration, arcHeight, curl, () => {
         this.onCoopPassArrived();
       });
       if (window.onlineManager) {
         window.onlineManager.sendCoopPass(targetPos, 25, curl, arcHeight, flightDuration);
       }
-    });
+    };
+
+    this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot);
 
     setTimeout(() => {
       this.shotCooldown = false;
-    }, 900);
+    }, 550);
   }
 
   // CO-OP PASINI AL (Şutör Ekranı)
@@ -578,28 +625,39 @@ class Game {
     this.shotCooldown = false;
     this.coopState = 'passing';
     this.hasBallPossession = false;
+    this.coopActionMode = 'shoot';
+    this.updateCoopActionModeUI();
 
     const targetPos = new THREE.Vector3(data.targetPos.x, data.targetPos.y, data.targetPos.z);
+    if (this.playerModels && this.playerModels.teammate && this.playerModels.teammate.group) {
+      const tPos = this.playerModels.teammate.group.position;
+      this.playerModels.teammate.group.rotation.y = Math.atan2(targetPos.x - tPos.x, targetPos.z - tPos.z);
+    }
+
     this.playerModels.triggerTeammateKickAnimation(() => {
       this.ball.passTo(targetPos, data.flightDuration || 1.15, data.arcHeight || 2.0, data.curl || 0, () => {
         this.onCoopPassArrived();
       });
     });
 
-    this.showGoalBanner("💥 TOP GELİYOR! WASD İLE KARŞILA VE KALEYE VOLEYİ ÇAK!");
+    this.showGoalBanner("💥 PAS GELDİ! WASD İLE TOPA GİT VE FAREYLE ŞUT ÇEK!");
   }
 
   // PAS YERİNE ULAŞTIĞINDA
   onCoopPassArrived() {
     this.coopState = 'ready_to_shoot';
+    this.coopActionMode = 'shoot';
+    this.updateCoopActionModeUI();
     const kickCheck = this.isBallInKickRange();
     if (kickCheck.canKick) {
       this.hasBallPossession = true;
-      this.showGoalBanner("💥 TOP AYAKTA! KALEYE ŞUT ÇEK!");
+      this.showGoalBanner("💥 TOP AYAKTA! FAREYLE KALEYE ÇEKİP ŞUTU VUR!");
+    } else {
+      this.showGoalBanner("🏃 TOP BOŞTA! WASD İLE TOPA KOŞ VE ŞUT ÇEK!");
     }
   }
 
-  // CO-OP ŞUTU / VOLEYİ ÇEK (Şutör Ekranı)
+  // CO-OP ŞUTU / VOLEYİ ÇEK (Şutör veya Pasör Ekranı)
   triggerCoopShot(dirX, dirY, power, curl) {
     const kickCheck = this.isBallInKickRange();
     if (!kickCheck.canKick) {
@@ -614,11 +672,26 @@ class Game {
 
     const targetX = dirX * 4.6;
     const targetY = dirY * 2.5;
+    const isTrivela = this.isTrivelaActive();
+
+    if (this.playerModels && this.playerModels.kicker && this.playerModels.kicker.group) {
+      const kPos = this.playerModels.kicker.group.position;
+      this.playerModels.kicker.group.rotation.y = Math.atan2(targetX - kPos.x, 0 - kPos.z);
+    }
 
     this.clearAimLine();
 
+    clearTimeout(this.shotSafetyTimer);
+    this.shotSafetyTimer = setTimeout(() => {
+      if (this.shotCooldown && this.isCoopMatch) {
+        if (window.onlineManager && window.onlineManager.isOnlineMatch) {
+          window.onlineManager.reportCoopOutcome('miss');
+        }
+      }
+    }, 4200);
+
     const animCallback = () => {
-      this.ball.shoot(dirX, dirY, power, curl);
+      this.ball.shoot(dirX, dirY, power, curl, isTrivela, this.currentFoot, this.shotType);
       this.updateSpeedHUD(power);
 
       if (window.onlineManager) {
@@ -626,7 +699,8 @@ class Game {
       }
 
       // Bot Kaleci Uçuşu
-      const flightDuration = (this.ball.position.z / power);
+      const distToGoal = Math.max(4, this.ball.position.z);
+      const flightDuration = distToGoal / power;
       setTimeout(() => {
         this.playerModels.triggerGoalkeeperDive(targetX, targetY, 0, flightDuration * 0.95);
       }, 200);
@@ -636,8 +710,10 @@ class Game {
       this.playerModels.triggerVolleyAnimation(animCallback);
     } else if (kickCheck.type === 'header') {
       this.playerModels.triggerHeaderAnimation(animCallback);
+    } else if (isTrivela) {
+      this.playerModels.triggerTrivelaAnimation(animCallback, null, this.currentFoot);
     } else {
-      this.playerModels.triggerKickAnimation(animCallback);
+      this.playerModels.triggerKickAnimation(animCallback, null, this.currentFoot);
     }
   }
 
@@ -696,6 +772,159 @@ class Game {
     });
   }
 
+  // EN KISA AÇI ENTERPOLASYONU (360° dönme bugını önler)
+  lerpAngle(current, target, alpha) {
+    let diff = target - current;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return current + diff * alpha;
+  }
+
+  // KARAKTERLER ARASI ÇARPIŞMA / İÇ İÇE GEÇME ENGELLEME
+  resolveCharacterCollisions() {
+    if (!this.playerModels) return;
+    const actors = [];
+    if (this.playerModels.kicker && this.playerModels.kicker.group) {
+      actors.push({ group: this.playerModels.kicker.group, fixed: false });
+    }
+    if (this.playerModels.teammate && this.playerModels.teammate.group) {
+      actors.push({ group: this.playerModels.teammate.group, fixed: true });
+    }
+    if (Array.isArray(this.playerModels.defenders)) {
+      this.playerModels.defenders.forEach((d) => {
+        if (d && d.group) actors.push({ group: d.group, fixed: false });
+      });
+    }
+    if (Array.isArray(this.playerModels.wall)) {
+      this.playerModels.wall.forEach((w) => {
+        if (w && w.group) actors.push({ group: w.group, fixed: true });
+      });
+    }
+
+    const minDist = 0.92;
+    for (let i = 0; i < actors.length; i++) {
+      for (let j = i + 1; j < actors.length; j++) {
+        const a = actors[i];
+        const b = actors[j];
+        if (a.fixed && b.fixed) continue;
+        const dx = b.group.position.x - a.group.position.x;
+        const dz = b.group.position.z - a.group.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.0001 && dist < minDist) {
+          const push = (minDist - dist);
+          const nx = dx / dist;
+          const nz = dz / dist;
+          if (a.fixed) {
+            b.group.position.x += nx * push;
+            b.group.position.z += nz * push;
+          } else if (b.fixed) {
+            a.group.position.x -= nx * push;
+            a.group.position.z -= nz * push;
+          } else {
+            a.group.position.x -= nx * push * 0.5;
+            a.group.position.z -= nz * push * 0.5;
+            b.group.position.x += nx * push * 0.5;
+            b.group.position.z += nz * push * 0.5;
+          }
+        }
+      }
+    }
+  }
+
+  // CO-OP PAS / ŞUT MODU GEÇİŞİ (P Tuşu veya Buton)
+  toggleCoopActionMode() {
+    if (!this.isCoopMatch) return;
+    this.coopActionMode = (this.coopActionMode === 'pass') ? 'shoot' : 'pass';
+    this.updateCoopActionModeUI();
+    this.clearAimLine();
+    this.showGoalBanner(
+      this.coopActionMode === 'pass'
+        ? "🎯 YÖNLÜ PAS MODU! Fareyle yön verip bırak (veya Space)"
+        : "⚽ KALEYE ŞUT MODU! Fareyle kaleye nişan alıp bırak"
+    );
+  }
+
+  updateCoopActionModeUI() {
+    const btn = document.getElementById('btn-coop-action-mode');
+    if (!btn) return;
+    if (!this.isCoopMatch) {
+      btn.classList.add('hidden');
+      return;
+    }
+    btn.classList.remove('hidden');
+    if (this.coopActionMode === 'pass') {
+      btn.innerHTML = '🎯 MOD: YÖNLÜ PAS (P)';
+      btn.classList.add('pass-mode');
+      btn.classList.remove('shoot-mode');
+    } else {
+      btn.innerHTML = '⚽ MOD: KALEYE ŞUT (P)';
+      btn.classList.add('shoot-mode');
+      btn.classList.remove('pass-mode');
+    }
+  }
+
+  // FARE SÜRÜKLEMESİNDEN YÖNLÜ PAS PARAMETRELERİ HESAPLA
+  computePassParams(dx, dy) {
+    const bPos = this.ball ? this.ball.position : new THREE.Vector3(0, 0.22, 20);
+    const dragLen = Math.hypot(dx, dy);
+    const yaw = this.cameraYaw || 0;
+    const camForwardX = -Math.sin(yaw);
+    const camForwardZ = -Math.cos(yaw);
+    const camRightX = Math.cos(yaw);
+    const camRightZ = -Math.sin(yaw);
+
+    const nx = dx / (dragLen || 1);
+    const ny = dy / (dragLen || 1); // dy = aimStart.y - aimCurrent.y (yukarı sürükleyince +)
+    const worldDirX = camRightX * nx + camForwardX * ny;
+    const worldDirZ = camRightZ * nx + camForwardZ * ny;
+
+    const passDist = THREE.MathUtils.clamp(5 + (dragLen / 180) * 20, 5.5, 28);
+    const targetX = THREE.MathUtils.clamp(bPos.x + worldDirX * passDist, -24, 24);
+    const targetZ = THREE.MathUtils.clamp(bPos.z + worldDirZ * passDist, 2.5, 38);
+
+    const actualDist = Math.hypot(targetX - bPos.x, targetZ - bPos.z);
+    const flightDuration = THREE.MathUtils.clamp(0.55 + actualDist / 24, 0.55, 1.45);
+    const arcHeight = actualDist > 12 ? THREE.MathUtils.clamp(1.2 + (actualDist - 12) * 0.11, 1.2, 2.7) : 0.28;
+
+    return {
+      targetPos: new THREE.Vector3(targetX, 0.22, targetZ),
+      flightDuration,
+      arcHeight,
+      curl: this.currentFalso
+    };
+  }
+
+  // FARE SÜRÜKLEMESİNDEN KALEYE ŞUT PARAMETRELERİ HESAPLA (Dengeli & Kontrollü)
+  computeShotParams(dx, dy) {
+    const dragY = Math.abs(dy);
+    const dirX = THREE.MathUtils.clamp(dx / 145, -1.35, 1.35);
+    const dirY = THREE.MathUtils.clamp(0.16 + (dragY / 195), 0.16, 1.32);
+    const dragDistance = Math.hypot(dx, dragY);
+
+    const bonusStats = (this.career && typeof this.career.getPlayerBonusStats === 'function')
+      ? this.career.getPlayerBonusStats()
+      : { shotPower: 0, curve: 0, ballSpeed: 0, trivela: 0 };
+
+    const powerBonus = (bonusStats.shotPower || 0) + (bonusStats.ballSpeed || 0) * 0.5;
+    const curveBonus = (bonusStats.curve || 0) + (bonusStats.trivela || 0) * 0.6;
+    const powerMultiplier = 1 + (powerBonus / 100);
+    const curlMultiplier = 1 + (curveBonus / 100);
+
+    const basePower = 23 + (dragDistance / 16);
+    const power = THREE.MathUtils.clamp(basePower * powerMultiplier, 23, 44);
+    const curl = this.currentFalso * curlMultiplier;
+
+    return {
+      dirX,
+      dirY,
+      targetX: dirX * 4.6,
+      targetY: dirY * 2.5,
+      power,
+      curl,
+      isTrivela: this.isTrivelaActive()
+    };
+  }
+
   // TOP AYAKTA MI / VURUŞ ALANINDA MI KONTROLÜ
   isBallInKickRange() {
     // Duran top (Frikik ve Penaltı) modunda oyuncu her zaman topun başında hazır durur
@@ -712,22 +941,22 @@ class Game {
     const vDist = bPos.y;
 
     // Ayak mesafesi (yerden veya alçaktan)
-    if (hDist <= 2.2 && vDist <= 1.3) {
+    if (hDist <= 2.7 && vDist <= 1.3) {
       return { canKick: true, dist: hDist, type: 'ground' };
     }
     // Gelişine Vole mesafesi (havadan gelen toplar)
-    if (hDist <= 2.6 && vDist > 0.4 && vDist <= 2.0) {
+    if (hDist <= 3.0 && vDist > 0.4 && vDist <= 2.2) {
       return { canKick: true, dist: hDist, type: 'volley' };
     }
     // Kafa vuruşu mesafesi (yüksek orta)
-    if (hDist <= 2.0 && vDist > 1.6 && vDist <= 2.7) {
+    if (hDist <= 2.5 && vDist > 1.6 && vDist <= 2.9) {
       return { canKick: true, dist: hDist, type: 'header' };
     }
 
     return { canKick: false, dist: hDist, type: 'too_far' };
   }
 
-  // TEK TUŞLA ARKADAŞA ADRESE TESLİM PAS (Boşluk / X / C Tuşu)
+  // TEK TUŞLA YÖNLÜ PAS (WASD Yönü Varsa O Yöne, Yoksa Arkadaşa Adrese Teslim Pas)
   handleQuickPassAction() {
     if (this.shotCooldown) return;
 
@@ -737,26 +966,63 @@ class Game {
       return;
     }
 
-    this.hasBallPossession = false;
+    const pPos = this.playerModels.kicker.group.position;
+    const forwardInput = (this.keys.KeyW || this.keys.ArrowUp ? 1 : 0) - (this.keys.KeyS || this.keys.ArrowDown ? 1 : 0);
+    const strafeInput = (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0) - (this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0);
 
-    // Takım arkadaşının anlık pozisyonunu al
-    let targetPos = new THREE.Vector3(0, 0, 14);
-    if (this.playerModels && this.playerModels.teammate) {
+    let targetPos = new THREE.Vector3(0, 0.22, 14);
+    const hasDirInput = (forwardInput !== 0 || strafeInput !== 0);
+
+    if (hasDirInput) {
+      // Kullanıcının WASD ile verdiği yöne doğru pas at!
+      const len = Math.hypot(strafeInput, forwardInput) || 1;
+      const yaw = this.cameraYaw || 0;
+      const camForwardX = -Math.sin(yaw);
+      const camForwardZ = -Math.cos(yaw);
+      const camRightX = Math.cos(yaw);
+      const camRightZ = -Math.sin(yaw);
+
+      const dirX = (camRightX * (strafeInput / len)) + (camForwardX * (forwardInput / len));
+      const dirZ = (camRightZ * (strafeInput / len)) + (camForwardZ * (forwardInput / len));
+      const isSprintPass = (this.keys.ShiftLeft || this.keys.ShiftRight);
+      const passDist = isSprintPass ? 18.0 : 12.5;
+
+      targetPos.set(
+        THREE.MathUtils.clamp(pPos.x + dirX * passDist, -24, 24),
+        0.22,
+        THREE.MathUtils.clamp(pPos.z + dirZ * passDist, 2.5, 38)
+      );
+
+      // Eğer takım arkadaşı bu yönün ~30° yakınındaysa pası arkadaşın koşu yoluna hafifçe mıknatısla
+      if (this.playerModels && this.playerModels.teammate) {
+        const tmPos = this.playerModels.teammate.group.position;
+        const toTmX = tmPos.x - pPos.x;
+        const toTmZ = tmPos.z - pPos.z;
+        const tmDist = Math.hypot(toTmX, toTmZ);
+        if (tmDist > 1.5 && tmDist < 28) {
+          const dot = (dirX * (toTmX / tmDist)) + (dirZ * (toTmZ / tmDist));
+          if (dot > 0.86) {
+            targetPos.x = THREE.MathUtils.lerp(targetPos.x, tmPos.x, 0.65);
+            targetPos.z = THREE.MathUtils.lerp(targetPos.z, tmPos.z, 0.65);
+          }
+        }
+      }
+      this.showGoalBanner("🎯 YÖNLÜ PAS ATILDI!");
+    } else if (this.playerModels && this.playerModels.teammate) {
       targetPos = this.playerModels.teammate.group.position.clone();
-      // Arkadaşın koşuyorsa koşu yoluna doğru at (araya pas)
+      targetPos.y = 0.22;
       const forwardX = Math.sin(this.playerModels.teammate.group.rotation.y);
       const forwardZ = Math.cos(this.playerModels.teammate.group.rotation.y);
-      targetPos.x += forwardX * 1.6;
-      targetPos.z += forwardZ * 1.6;
+      targetPos.x = THREE.MathUtils.clamp(targetPos.x + forwardX * 1.4, -24, 24);
+      targetPos.z = THREE.MathUtils.clamp(targetPos.z + forwardZ * 1.4, 2.5, 38);
+      this.showGoalBanner("🎯 ADRESE TESLİM PAS ATILDI!");
     }
 
-    const pPos = this.playerModels.kicker.group.position;
     const dist = Math.hypot(targetPos.x - pPos.x, targetPos.z - pPos.z);
-    const flightDuration = Math.max(0.75, dist / 22);
-    const arcHeight = (dist > 15) ? 2.6 : 0.35;
+    const flightDuration = THREE.MathUtils.clamp(0.6 + dist / 22, 0.6, 1.4);
+    const arcHeight = (dist > 14) ? 2.2 : 0.32;
     const curl = this.currentFalso;
 
-    this.showGoalBanner("🎯 PAS ATILDI! Arkadaşın topa doğru koşuyor!");
     this.triggerCoopPass(targetPos, flightDuration, arcHeight, curl);
   }
 
@@ -797,13 +1063,13 @@ class Game {
       pGroup.position.x = THREE.MathUtils.clamp(pGroup.position.x, -26, 26);
       pGroup.position.z = THREE.MathUtils.clamp(pGroup.position.z, 2.0, 42);
 
-      // Hareket yönüne doğru yumuşak dönüş
+      // Hareket yönüne doğru yumuşak ve en kısa yoldan dönüş
       const targetAngle = Math.atan2(moveX, moveZ);
-      pGroup.rotation.y = THREE.MathUtils.lerp(pGroup.rotation.y, targetAngle, 0.25);
+      pGroup.rotation.y = this.lerpAngle(pGroup.rotation.y, targetAngle, 0.25);
     } else if (!kicker.isKicking && !this.isSkillMoving) {
       if (this.ball) {
         const angleToGoal = Math.atan2(-pGroup.position.x, -pGroup.position.z);
-        pGroup.rotation.y = THREE.MathUtils.lerp(pGroup.rotation.y, angleToGoal, 0.08);
+        pGroup.rotation.y = this.lerpAngle(pGroup.rotation.y, angleToGoal, 0.10);
       }
     }
 
@@ -811,7 +1077,7 @@ class Game {
     this.playerModels.updateRunningAnimation(kicker, isMoving, isSprinting, dt);
 
     // TOP KONTROLÜ & İLK DOKUNUŞLA STOP ETME (FIRST TOUCH CUSHION TRAP)
-    if (!this.hasBallPossession && this.ball) {
+    if (!this.hasBallPossession && !this.shotCooldown && this.coopState !== 'shot_taken' && this.ball) {
       const bPos = this.ball.position;
       const hDist = Math.hypot(pGroup.position.x - bPos.x, pGroup.position.z - bPos.z);
       const vDist = bPos.y;
@@ -819,14 +1085,19 @@ class Game {
       // Top oyuncuya 2.2 metre yaklaştıysa ve havada çok yüksekte değilse (2.2m altı) stop et ve ayağa al!
       if (hDist < 2.2 && vDist < 2.2) {
         const ballSpeed = this.ball.velocity ? this.ball.velocity.length() : 0;
-        if (ballSpeed < 32) { // 32 m/s altındaki pasları ve gelen topları yumuşakça kontrol et
+        const canControlPass = !(this.coopState === 'passing' && this.coopRole === 'passer');
+        if (canControlPass && ballSpeed < 32) {
           this.ball.cushionTrap(pGroup.position);
           this.hasBallPossession = true;
           this.coopState = 'ready_to_shoot';
-          this.showGoalBanner("⚽ HARİKA STOP! TOP AYAKTA! [ŞUT VEYA PAS AT]");
+          this.coopActionMode = 'shoot';
+          this.updateCoopActionModeUI();
+          this.showGoalBanner("⚽ TOP AYAKTA! FAREYLE KALEYE ŞUT ÇEK veya [WASD + SPACE] PAS AT!");
         }
       }
     }
+
+    this.resolveCharacterCollisions();
 
     // Top ayaktaysa oyuncunun önünde taşı (Dribling)
     if (this.hasBallPossession && this.ball && !this.ball.isMoving && !this.isSkillMoving) {
@@ -946,13 +1217,15 @@ class Game {
     }, 1100);
   }
 
-  // AI DEFANS OYUNCULARI (Deparla Pres, Araya Girme & Kademe)
+  // AI DEFANS OYUNCULARI (Frikik Mesafesi Korumalı & Gerçekçi Kademe)
   updateDefenders(dt) {
     if (!this.playerModels || !this.playerModels.defenders || this.playerModels.defenders.length === 0) return;
     if (!this.ball) return;
 
     const ballPos = this.ball.position;
     const kicker = this.playerModels.kicker;
+    const isCoopWaiting = this.isCoopMatch && this.coopState === 'waiting_pass';
+    const isFreeKickWait = isCoopWaiting && this.coopScenario && (this.coopScenario.isFreeKick || this.coopScenario.hasWall);
 
     let targetPos = ballPos;
     let ballCarrier = null;
@@ -975,41 +1248,55 @@ class Game {
       }
 
       const dPos = def.group.position;
+
+      // FRİKİK KULLANILIRKEN SAVUNMACILAR ÜSTÜNE GELMEZ! (9.15m geride beklerler)
+      if (isFreeKickWait) {
+        const faceBall = Math.atan2(ballPos.x - dPos.x, ballPos.z - dPos.z);
+        def.group.rotation.y = this.lerpAngle(def.group.rotation.y, faceBall, 0.15);
+        this.playerModels.updateRunningAnimation(def, false, false, dt);
+        return;
+      }
+
       let desiredTarget = targetPos.clone();
 
-      if (index === 1) {
+      if (isCoopWaiting) {
+        // Pas atılmadan önce stoperler ceza sahası önünde kademe tutar, oyuncunun üstüne koşmaz
+        desiredTarget.x = (index === 0) ? -3.4 : 3.4;
+        desiredTarget.z = (index === 0) ? 10.5 : 12.0;
+      } else if (index === 1) {
         // 2. Stoper kademede kaleyi ve ceza sahası merkezini kapatır
         desiredTarget.x = THREE.MathUtils.lerp(targetPos.x, 0, 0.45);
-        desiredTarget.z = THREE.MathUtils.clamp(targetPos.z - 3.2, 5.5, 25);
+        desiredTarget.z = THREE.MathUtils.clamp(targetPos.z - 3.2, 5.5, 22);
       } else if (index === 2) {
         // 3. Stoper kanattan sıkıştırır
         desiredTarget.x = THREE.MathUtils.clamp(targetPos.x + 2.8, -18, 18);
-        desiredTarget.z = THREE.MathUtils.clamp(targetPos.z - 1.2, 5, 28);
+        desiredTarget.z = THREE.MathUtils.clamp(targetPos.z - 1.2, 5, 24);
       }
 
       const dx = desiredTarget.x - dPos.x;
       const dz = desiredTarget.z - dPos.z;
       const dist = Math.hypot(dx, dz);
 
-      // Agresif Deparla Pres Hızı: Uzaktayken 7.6 m/s, yaklaşınca 5.2 m/s
-      const defSpeed = (dist > 2.5) ? 7.6 : 5.2;
+      const defSpeed = isCoopWaiting ? 3.5 : ((dist > 2.5) ? 5.6 : 4.2);
 
-      if (dist > 1.25) {
+      if (dist > 1.45) {
         const moveDirX = dx / dist;
         const moveDirZ = dz / dist;
         dPos.x += moveDirX * defSpeed * dt;
         dPos.z += moveDirZ * defSpeed * dt;
 
         dPos.x = THREE.MathUtils.clamp(dPos.x, -24, 24);
-        dPos.z = THREE.MathUtils.clamp(dPos.z, 2.5, 36);
+        dPos.z = THREE.MathUtils.clamp(dPos.z, 2.5, 28);
 
         const angle = Math.atan2(moveDirX, moveDirZ);
-        def.group.rotation.y = THREE.MathUtils.lerp(def.group.rotation.y, angle, 0.2);
+        def.group.rotation.y = this.lerpAngle(def.group.rotation.y, angle, 0.2);
 
-        this.playerModels.updateRunningAnimation(def, true, (dist > 2.5), dt);
+        this.playerModels.updateRunningAnimation(def, true, (!isCoopWaiting && dist > 2.5), dt);
       } else {
+        const faceAngle = Math.atan2(ballPos.x - dPos.x, ballPos.z - dPos.z);
+        def.group.rotation.y = this.lerpAngle(def.group.rotation.y, faceAngle, 0.15);
         this.playerModels.updateRunningAnimation(def, false, false, dt);
-        if (this.hasBallPossession && !def.isTackling && ballCarrier && !this.shotCooldown) {
+        if (!isCoopWaiting && this.hasBallPossession && !def.isTackling && ballCarrier && !this.shotCooldown) {
           this.handleDefenderTackle(def, ballCarrier);
         }
       }
@@ -1032,10 +1319,18 @@ class Game {
     }, 700);
 
     const dist = def.group.position.distanceTo(ballCarrier.group.position);
-    if (dist < 1.65 && this.hasBallPossession && !this.shotCooldown) {
-      // FAUL KONTROLÜ:
-      // 1. Oyuncu çalım atıyorsa (isSkillMoving) stoper geç kalıp oyuncuyu yere indirir -> %100 FAUL!
-      // 2. Normal kayarak müdahalede %52 ihtimalle faul düdüğü çalar!
+    if (dist < 1.55 && this.hasBallPossession && !this.shotCooldown) {
+      // Co-op modunda faul sekansı oyunu bozmasın; sadece topu açığa çel
+      if (this.isCoopMatch) {
+        this.hasBallPossession = false;
+        this.showGoalBanner("⚠️ DEFANS ARAYA GİRDİ! TOP BOŞTA!");
+        const tackleDirX = (Math.random() - 0.5) * 4;
+        const tackleDirZ = 3.5 + Math.random() * 3;
+        this.ball.velocity.set(tackleDirX, 1.2, tackleDirZ);
+        this.ball.isMoving = true;
+        return;
+      }
+
       const isFoul = this.isSkillMoving || (Math.random() < 0.52);
 
       if (isFoul) {
@@ -1213,9 +1508,18 @@ class Game {
   initInputs() {
     const canvas = this.renderer.domElement;
     canvas.style.touchAction = 'none';
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // Pointer girdisi fare, kalem ve telefon dokunuşunu aynı akışta işler.
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 2) {
+        // Sağ tık basılı tutup sürükleyince serbest kamera döner
+        e.preventDefault();
+        this.isOrbiting = true;
+        this.lastMouseX = e.clientX;
+        this.lastMouseY = e.clientY;
+        return;
+      }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       if (this.isHumanGoalkeeper()) {
@@ -1234,10 +1538,10 @@ class Game {
 
       if (this.shotCooldown) return;
 
-      // Top ayağımızda değilse şut çekmeye izin verme
+      // Top ayağımızda değilse şut/pas çekmeye izin verme
       const kickCheck = this.isBallInKickRange();
       if (!kickCheck.canKick) {
-        this.showGoalBanner("⚠️ TOP AYAKTA DEĞİL!");
+        this.showGoalBanner("⚠️ TOP AYAKTA DEĞİL! Önce topa yaklaş (WASD)");
         return;
       }
 
@@ -1278,13 +1582,13 @@ class Game {
         return;
       }
 
-      // Fareyi sağa/sola/yukarı/aşağı hareket ettirince kamera serbestçe döner
-      if (this.lastMouseX !== null && this.lastMouseY !== null) {
+      // Yalnızca sağ tık basılıyken serbest kamera döner (normal fare hareketi nişanı bozmaz!)
+      if (this.isOrbiting && this.lastMouseX !== null && this.lastMouseY !== null) {
         const dx = e.clientX - this.lastMouseX;
         const dy = e.clientY - this.lastMouseY;
         if (Math.abs(dx) < 150 && Math.abs(dy) < 150) {
-          this.cameraYaw -= dx * 0.0038;
-          this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * 0.0024, -0.15, 0.65);
+          this.cameraYaw -= dx * 0.0055;
+          this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * 0.0032, 0.05, 0.65);
         }
       }
       this.lastMouseX = e.clientX;
@@ -1294,12 +1598,14 @@ class Game {
     window.addEventListener('mouseleave', () => {
       this.lastMouseX = null;
       this.lastMouseY = null;
+      this.isOrbiting = false;
     });
 
-    // POINTER UP: Sürükleme tamamlandığında şut/pas gönder
+    // POINTER UP: Sürükleme tamamlandığında şut veya yönlü pas gönder
     window.addEventListener('pointerup', (e) => {
       this.lastMouseX = null;
       this.lastMouseY = null;
+      this.isOrbiting = false;
 
       if (this.isGoalkeeperTouching) {
         this.isGoalkeeperTouching = false;
@@ -1317,12 +1623,14 @@ class Game {
       if (Math.hypot(dx, dy) < 15) return;
 
       if (this.isCoopMatch) {
-        const dragY = Math.abs(dy);
-        const dirX = THREE.MathUtils.clamp(dx / 85, -1.6, 1.6);
-        const dirY = THREE.MathUtils.clamp(0.2 + (dragY / 65), 0.25, 2.2);
-        const dragDistance = Math.hypot(dx, dragY);
-        const power = THREE.MathUtils.clamp(23 + (dragDistance / 14), 24, 34);
-        this.triggerCoopShot(dirX, dirY, power, this.currentFalso);
+        if (this.coopActionMode === 'pass') {
+          const pass = this.computePassParams(dx, dy);
+          this.showGoalBanner("🎯 YÖNLÜ PAS ATILDI!");
+          this.triggerCoopPass(pass.targetPos, pass.flightDuration, pass.arcHeight, pass.curl);
+          return;
+        }
+        const shot = this.computeShotParams(dx, dy);
+        this.triggerCoopShot(shot.dirX, shot.dirY, shot.power, shot.curl);
         return;
       }
 
@@ -1331,6 +1639,7 @@ class Game {
 
     window.addEventListener('pointercancel', () => {
       this.isAiming = false;
+      this.isOrbiting = false;
       this.isGoalkeeperTouching = false;
       this.clearAimLine();
     });
@@ -1454,7 +1763,14 @@ class Game {
       }
       if (e.code === 'Space' || e.code === 'KeyX') {
         if (this.isCoopMatch) {
+          e.preventDefault();
           this.handleQuickPassAction();
+        }
+      }
+      if (e.code === 'KeyP') {
+        if (this.isCoopMatch) {
+          e.preventDefault();
+          this.toggleCoopActionMode();
         }
       }
     });
@@ -1478,7 +1794,9 @@ class Game {
     const fReset = document.getElementById('btn-falso-reset');
     if (fReset) fReset.addEventListener('click', () => this.setFalso(0));
 
-    // Vuruş Ayağı, Şut Tipi ve Kamera Arayüz Butonları
+    // Vuruş Ayağı, Şut Tipi, Co-op Pas/Şut ve Kamera Arayüz Butonları
+    const btnCoopMode = document.getElementById('btn-coop-action-mode');
+    if (btnCoopMode) btnCoopMode.addEventListener('click', () => this.toggleCoopActionMode());
     const btnFoot = document.getElementById('btn-toggle-foot');
     if (btnFoot) btnFoot.addEventListener('click', () => this.toggleFoot());
     const btnShot = document.getElementById('btn-toggle-shottype');
@@ -1559,7 +1877,7 @@ class Game {
 
   // AYNI POZİSYONU ANINDA TEKRAR DENE (R Tuşu)
   retryCurrentScenario() {
-    if (!this.currentScenario) return;
+    if (this.isCoopMatch || !this.currentScenario) return;
     clearTimeout(this.shotSafetyTimer);
     this.shotCooldown = false;
     this.setupScenario(this.currentScenario);
@@ -1578,29 +1896,7 @@ class Game {
     this.shotCooldown = true;
     this.hasBallPossession = false;
 
-    const dragY = Math.abs(dy);
-    const dirX = THREE.MathUtils.clamp(dx / 85, -1.6, 1.6);
-    const dirY = THREE.MathUtils.clamp(0.2 + (dragY / 65), 0.25, 2.2);
-
-    const targetX = dirX * 4.6;
-    const targetY = dirY * 2.5;
-
-    const dragDistance = Math.hypot(dx, dragY);
-
-    // Ekipman (Krampon & Top) Stat Güçlendirmeleri
-    const bonusStats = (this.career && typeof this.career.getPlayerBonusStats === 'function')
-      ? this.career.getPlayerBonusStats()
-      : { shotPower: 0, curve: 0, ballSpeed: 0, trivela: 0 };
-
-    const powerBonus = (bonusStats.shotPower || 0) + (bonusStats.ballSpeed || 0) * 0.5;
-    const curveBonus = (bonusStats.curve || 0) + (bonusStats.trivela || 0) * 0.6;
-    const powerMultiplier = 1 + (powerBonus / 100);
-    const curlMultiplier = 1 + (curveBonus / 100);
-
-    const basePower = 22 + (dragDistance / 14);
-    const power = THREE.MathUtils.clamp(basePower * powerMultiplier, 23, 44);
-    const curl = this.currentFalso * curlMultiplier;
-    const isTrivela = this.isTrivelaActive();
+    const { dirX, dirY, targetX, targetY, power, curl, isTrivela } = this.computeShotParams(dx, dy);
 
     if (this.crosshair) this.crosshair.material.opacity = 0;
 
@@ -1704,43 +2000,44 @@ class Game {
 
     const bPos = this.ball.position;
 
-    // Co-op Pasör Nişanı (Arkadaşına Doğru Kavisli Pas Çizgisi)
-    if (this.isCoopMatch && this.coopRole === 'passer' && this.coopScenario) {
-      const sPos = this.coopScenario.shooterPos;
-      const targetX = sPos.x;
-      const targetY = sPos.y + 0.3;
-      const targetZ = sPos.z;
+    // Co-op Yönlü Pas Nişanı (Farenin çekildiği yöne doğru kavisli pas oku + zemin halkası)
+    if (this.isCoopMatch && this.coopActionMode === 'pass') {
+      const pass = this.computePassParams(dx, dy);
+      const tPos = pass.targetPos;
 
-      if (this.crosshair) {
-        this.crosshair.position.set(targetX, targetY, targetZ);
-        this.crosshair.material.opacity = 0.9;
-        this.crosshair.material.color.setHex(0x00ff88);
+      if (this.crosshair) this.crosshair.material.opacity = 0;
+      if (this.passTargetRing) {
+        this.passTargetRing.position.set(tPos.x, 0.03, tPos.z);
+        this.passTargetRing.material.opacity = 0.92;
+      }
+
+      if (this.playerModels && this.playerModels.kicker && this.playerModels.kicker.group) {
+        const kPos = this.playerModels.kicker.group.position;
+        this.playerModels.kicker.group.rotation.y = Math.atan2(tPos.x - kPos.x, tPos.z - kPos.z);
       }
 
       const points = [];
       const steps = 25;
-      const arcApex = this.coopScenario.arcHeight || 2.2;
+      const curveAccelX = (pass.curl || 0) * 10.5;
+      const fTime = pass.flightDuration;
       for (let i = 0; i <= steps; i++) {
         const tNorm = i / steps;
-        const px = THREE.MathUtils.lerp(bPos.x, targetX, tNorm);
-        const py = THREE.MathUtils.lerp(bPos.y, targetY, tNorm) + Math.sin(tNorm * Math.PI) * arcApex;
-        const pz = THREE.MathUtils.lerp(bPos.z, targetZ, tNorm);
+        const t = tNorm * fTime;
+        const px = THREE.MathUtils.lerp(bPos.x, tPos.x, tNorm) - (0.5 * curveAccelX * t * (fTime - t));
+        const py = THREE.MathUtils.lerp(bPos.y, tPos.y, tNorm) + Math.sin(tNorm * Math.PI) * pass.arcHeight;
+        const pz = THREE.MathUtils.lerp(bPos.z, tPos.z, tNorm);
         points.push(new THREE.Vector3(px, py, pz));
       }
       this.aimLine.geometry.setFromPoints(points);
-      this.aimLine.material.opacity = 0.9;
+      this.aimLine.material.color.setHex(0x00ff88);
+      this.aimLine.material.opacity = 0.92;
       return;
     }
 
-    const dirX = THREE.MathUtils.clamp(dx / 85, -1.6, 1.6);
-    const dirY = THREE.MathUtils.clamp(0.2 + (dragY / 65), 0.25, 2.2);
+    if (this.passTargetRing) this.passTargetRing.material.opacity = 0;
 
-    // Hedef noktası: Kalenin dışına, direklerin yanına/üstüne tamamen serbestçe çıkar!
-    const targetX = dirX * 4.6;
-    const targetY = dirY * 2.5;
+    const { dirX, dirY, targetX, targetY, power, isTrivela } = this.computeShotParams(dx, dy);
     const targetZ = 0;
-
-    const isTrivela = this.isTrivelaActive();
 
     // Nişan alırken forvetin gövdesi ve yüzü doğrudan hedefe döner
     if (this.playerModels && this.playerModels.kicker && this.playerModels.kicker.group) {
@@ -1764,7 +2061,7 @@ class Game {
     }
 
     const toTarget = new THREE.Vector3(targetX - bPos.x, targetY - bPos.y, targetZ - bPos.z);
-    const flightTime = toTarget.length() / 26;
+    const flightTime = toTarget.length() / (power || 26);
     const curveAccelX = this.currentFalso * 10.5;
 
     const points = [];
@@ -1801,6 +2098,7 @@ class Game {
     this.aimLine.geometry.setFromPoints([]);
     this.aimLine.material.opacity = 0;
     if (this.crosshair) this.crosshair.material.opacity = 0;
+    if (this.passTargetRing) this.passTargetRing.material.opacity = 0;
   }
 
   updateSpeedHUD(power) {
@@ -1811,6 +2109,7 @@ class Game {
 
   // GOL OLDUĞUNDA
   onGoalScored() {
+    clearTimeout(this.shotSafetyTimer);
     this.timeScale = 0.45; // Çatala girdiğinde slow-mo
 
     // Online Maç Bildirimi
@@ -1850,6 +2149,7 @@ class Game {
 
   // KURTARIŞ YAPILDIĞINDA
   onBallSaved() {
+    clearTimeout(this.shotSafetyTimer);
     if (window.onlineManager && window.onlineManager.isOnlineMatch) {
       this.showGoalBanner("BOT KALECİ ÇIKARDI! HARİKA REFLEKS!");
       if (this.isCoopMatch) {
@@ -1889,6 +2189,7 @@ class Game {
 
   // TOP ZEMİNDE DURDUĞUNDA
   onBallStopped() {
+    clearTimeout(this.shotSafetyTimer);
     if (window.onlineManager && window.onlineManager.isOnlineMatch) {
       this.showGoalBanner("POZİSYON TAMAMLANDI!");
       if (this.isCoopMatch) {
@@ -1905,6 +2206,7 @@ class Game {
 
   // AUT / KAÇTIĞINDA
   onBallMissed() {
+    clearTimeout(this.shotSafetyTimer);
     if (window.onlineManager && window.onlineManager.isOnlineMatch) {
       this.showGoalBanner("TOP DIŞARIDA! AUT!");
       if (this.isCoopMatch) {
@@ -2040,7 +2342,7 @@ class Game {
       if (this.isHumanGoalkeeper()) {
         hintEl.innerHTML = `🧤 <b>KALECİ:</b> <kbd>A</kbd> Sol Alt | <kbd>D</kbd> Sağ Alt | <kbd>A</kbd>+<kbd>Space</kbd> Sol Üst | <kbd>D</kbd>+<kbd>Space</kbd> Sağ Üst | <kbd>Space</kbd> Zıpla | 🖱️ Refleks`;
       } else if (this.isCoopMatch) {
-        hintEl.innerHTML = `🏃 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Koş | <kbd>Shift</kbd> Depar | 👟 <kbd>E</kbd>/<kbd>V</kbd> Çalım | 🎯 <kbd>Space</kbd>/<kbd>X</kbd> Pas | ⚽ 🖱️ Şut`;
+        hintEl.innerHTML = `🏃 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Koş | 🎯 <kbd>Space</kbd>/<kbd>X</kbd> Yönlü Pas | <kbd>P</kbd> Pas/Şut Modu | 🖱️ Sol Tık Sürükle: Nişan/Pas | Sağ Tık: Kamera`;
       } else {
         hintEl.innerHTML = `⚽ <b>FRİKİK / PENALTI:</b> Fareyle sol tık basılı tutup çekerek nişan al, bırak! | <kbd>T</kbd> Ayak | <kbd>G</kbd> Vuruş Tipi | <kbd>C</kbd> Kamera | <kbd>Q</kbd>/<kbd>E</kbd> Falso`;
       }
@@ -2118,12 +2420,9 @@ class Game {
       }
     } else if (this.isCoopMatch) {
       if (btnA && !this.lastGpButtons.btnA) {
-        if (this.triggerCoopPass && this.hasBallPossession) {
-          const target = this.myRole === 'host' ? new THREE.Vector3(0, 0, 11) : new THREE.Vector3(0, 0, 18);
-          this.triggerCoopPass(target, 0.85, 1.8, 0);
-        }
+        this.handleQuickPassAction();
       } else if (btnX && !this.lastGpButtons.btnX) {
-        this.triggerCoopShot(0, 1.2, 28, this.currentFalso);
+        this.triggerCoopShot(0, 0.72, 29, this.currentFalso);
       }
     } else {
       if ((btnX || btnRT) && !this.shotCooldown) {

@@ -512,7 +512,7 @@ class BallPhysics {
       } else {
         this.velocity.y = 0;
         this.velocity.multiplyScalar(0.95);
-        if (this.velocity.lengthSq() < 0.15) {
+        if (!this.isPass && this.velocity.lengthSq() < 0.15) {
           this.isMoving = false;
           if (!this.hasTriggeredEnd) {
             this.hasTriggeredEnd = true;

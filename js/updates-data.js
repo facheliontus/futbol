@@ -1,6 +1,104 @@
 // Otomatik olarak scripts/auto-deploy.js tarafından güncellenir.
 window.SITE_UPDATES = [
   {
+    "version": "v17",
+    "commit": "hazirlaniyor",
+    "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
+    "date": "2026-12-04 14:56:07",
+    "title": "2v2/Co-op karakter buglari, frikik defans mesafesi, yonlu pas ve dengeli sut sistemi duzeltildi",
+    "summary": "6 dosya güncellendi (+576 / -202 satır).",
+    "highlights": [
+      "[Güncellendi] index.html (+1/-0) — Eklenen/güncellenen arayüz öğeleri: #btn-coop-action-mode",
+      "[Güncellendi] js/game.js (+425/-126) — Eklenen/güncellenen fonksiyon/sınıflar: lerpAngle, resolveCharacterCollisions, toggleCoopActionMode, updateCoopActionModeUI, computePassParams, computeShotParams",
+      "[Güncellendi] js/online.js (+1/-0) — İçerik düzenlemesi: isFreeKick: true,",
+      "[Güncellendi] js/physics.js (+1/-1) — İçerik düzenlemesi: if (!this.isPass && this.velocity.lengthSq() < 0.15) {",
+      "[Güncellendi] js/player.js (+134/-75) — Eklenen/güncellenen fonksiyon/sınıflar: createAthleticArms, stopCharacterAnimation",
+      "[Güncellendi] style.css (+14/-0) — Yeni/güncel stil sınıfları: .coop-mode-btn.hidden, .coop-mode-btn.pass-mode, .coop-mode-btn.shoot-mode"
+    ],
+    "stats": {
+      "filesChanged": 6,
+      "filesAdded": 0,
+      "filesModified": 6,
+      "filesDeleted": 0,
+      "linesAdded": 576,
+      "linesRemoved": 202
+    },
+    "files": [
+      {
+        "path": "index.html",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Arayüz (HTML)",
+        "added": 1,
+        "removed": 0,
+        "details": [
+          "Eklenen/güncellenen arayüz öğeleri: #btn-coop-action-mode"
+        ]
+      },
+      {
+        "path": "js/game.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 425,
+        "removed": 126,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: lerpAngle, resolveCharacterCollisions, toggleCoopActionMode, updateCoopActionModeUI, computePassParams, computeShotParams"
+        ]
+      },
+      {
+        "path": "js/online.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 1,
+        "removed": 0,
+        "details": [
+          "İçerik düzenlemesi: isFreeKick: true,"
+        ]
+      },
+      {
+        "path": "js/physics.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 1,
+        "removed": 1,
+        "details": [
+          "İçerik düzenlemesi: if (!this.isPass && this.velocity.lengthSq() < 0.15) {"
+        ]
+      },
+      {
+        "path": "js/player.js",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Oyun & Arayüz Modülü (JS)",
+        "added": 134,
+        "removed": 75,
+        "details": [
+          "Eklenen/güncellenen fonksiyon/sınıflar: createAthleticArms, stopCharacterAnimation"
+        ]
+      },
+      {
+        "path": "style.css",
+        "oldPath": null,
+        "status": "M",
+        "statusLabel": "Güncellendi",
+        "category": "Tasarım & Stil (CSS)",
+        "added": 14,
+        "removed": 0,
+        "details": [
+          "Yeni/güncel stil sınıfları: .coop-mode-btn.hidden, .coop-mode-btn.pass-mode, .coop-mode-btn.shoot-mode"
+        ]
+      }
+    ]
+  },
+  {
     "version": "v16",
     "commit": "hazirlaniyor",
     "commitUrl": "https://github.com/facheliontus/futbol/commits/main",
