@@ -149,18 +149,18 @@ class PlayerModels {
     const browMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
 
     // Kafatası & Yumuşatılmış Atletik Çene
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 20), skinMat);
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 10), skinMat);
     cranium.scale.set(0.98, 1.14, 1.04);
     cranium.castShadow = true;
     headGroup.add(cranium);
 
-    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.085, 0.11, 14), skinMat);
+    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.085, 0.11, 9), skinMat);
     jaw.position.set(0, -0.105, 0.035);
     jaw.scale.set(1.0, 1.0, 0.92);
     headGroup.add(jaw);
 
     // Kulaklar
-    const earGeo = new THREE.SphereGeometry(0.032, 10, 10);
+    const earGeo = new THREE.SphereGeometry(0.032, 8, 7);
     const lEar = new THREE.Mesh(earGeo, skinMat);
     lEar.scale.set(0.6, 1.25, 0.85);
     lEar.position.set(-0.178, -0.01, -0.01);
@@ -214,11 +214,11 @@ class PlayerModels {
 
     // Saç Tasarımı
     if (hairStyle === 'hair_afro') {
-      const afro = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 16), hairMat);
+      const afro = new THREE.Mesh(new THREE.SphereGeometry(0.23, 11, 9), hairMat);
       afro.position.set(0, 0.08, -0.02);
       headGroup.add(afro);
     } else if (hairStyle === 'hair_buzz') {
-      const buzz = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hairMat);
+      const buzz = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), hairMat);
       buzz.position.set(0, 0.045, -0.01);
       headGroup.add(buzz);
     } else if (hairStyle === 'hair_samurai') {
@@ -226,23 +226,35 @@ class PlayerModels {
       hairBase.position.set(0, 0.045, -0.01);
       headGroup.add(hairBase);
       // Samuray Topuzu
-      const topBun = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), hairMat);
+      const topBun = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 7), hairMat);
       topBun.position.set(0, 0.22, -0.08);
       headGroup.add(topBun);
     } else if (hairStyle === 'hair_goldcrown') {
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.185, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
       hair.position.set(0, 0.045, -0.01);
       headGroup.add(hair);
       // Altın Taç
       const crownMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.2 });
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.05, 16), crownMat);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.05, 10), crownMat);
       crown.position.set(0, 0.19, 0);
       headGroup.add(crown);
     } else {
       // Standart Fade
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.185, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
       hair.position.set(0, 0.045, -0.01);
       headGroup.add(hair);
+      if (hairStyle === 'hair_fade') {
+        const fringe = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.08, 5), hairMat);
+        fringe.rotation.x = Math.PI / 2;
+        fringe.position.set(0, 0.125, 0.135);
+        headGroup.add(fringe);
+        const sideburnGeo = new THREE.BoxGeometry(0.035, 0.09, 0.055);
+        [-1, 1].forEach(side => {
+          const sideburn = new THREE.Mesh(sideburnGeo, hairMat);
+          sideburn.position.set(side * 0.151, -0.045, 0.075);
+          headGroup.add(sideburn);
+        });
+      }
     }
 
     // Sporcu Kafa Bandı (Headband / Bandana)
@@ -269,28 +281,29 @@ class PlayerModels {
     const torsoGroup = new THREE.Group();
 
     let basePrimary = '#' + new THREE.Color(jerseyColorHex).getHexString();
+    const goalkeeperAccent = new THREE.Color(jerseyColorHex).lerp(new THREE.Color(0xffffff), 0.52).getStyle();
     let sponsorText = isGK ? "SAFE HANDS" : "PRO FOOTBALL";
-    let subText = isGK ? "★ PRO GOALKEEPER ★" : "— ULTRA 3D EDITION —";
+    let subText = isGK ? "KALECİ" : "OYUNCU";
     let isSpecialKit = false;
 
     if (isGK) {
-      basePrimary = '#00ff88'; // Parlak Neon Yeşil Kaleci Rengi
+      basePrimary = '#' + new THREE.Color(jerseyColorHex).getHexString();
     } else if (kitStyle === 'kit_blackgold') {
       basePrimary = '#0d1117'; // Gece Siyahı
       isSpecialKit = true;
     } else if (kitStyle === 'kit_cyber') {
       basePrimary = '#070d18'; // Cyber Koyu
       sponsorText = "CYBER STRIKE 2050";
-      subText = "⚡ QUANTUM SPEED ⚡";
+      subText = "HIZ";
       isSpecialKit = true;
     } else if (kitStyle === 'kit_retro') {
       basePrimary = '#b81414';
       sponsorText = "VINTAGE CLASSIC";
-      subText = "★ 1990 HERITAGE ★";
+      subText = "KLASİK";
       isSpecialKit = true;
     }
 
-    // 1. ÖN YÜZ DOKUSU (512x512 Ultra Net Çözünürlük)
+    // 1. Ön yüz dokusu
     const frontCanvas = document.createElement('canvas');
     frontCanvas.width = 512;
     frontCanvas.height = 512;
@@ -348,11 +361,15 @@ class PlayerModels {
     fctx.beginPath();
     fctx.arc(130, 130, 36, 0, Math.PI * 2);
     fctx.fill();
-    fctx.fillStyle = isGK ? '#00ff88' : '#f1c40f';
+    fctx.fillStyle = isGK ? goalkeeperAccent : '#f1c40f';
     fctx.font = 'bold 34px "Segoe UI", sans-serif';
     fctx.textAlign = 'center';
     fctx.textBaseline = 'middle';
-    fctx.fillText(isGK ? "🧤" : "⚽", 130, 132);
+    fctx.strokeStyle = isGK ? goalkeeperAccent : '#ffffff';
+    fctx.lineWidth = 7;
+    fctx.beginPath();
+    fctx.moveTo(116, 124); fctx.lineTo(130, 140); fctx.lineTo(144, 124);
+    fctx.stroke();
 
     // Göğüs Sponsor Bannerı
     fctx.fillStyle = isGK ? '#0a1424' : ((kitStyle === 'kit_blackgold') ? '#f1c40f' : ((kitStyle === 'kit_cyber') ? '#00f2fe' : '#ffffff'));
@@ -522,7 +539,7 @@ class PlayerModels {
   // 5. PROFESYONEL KALECİ ELDİVENİ (4mm German Latex, 5 Eklemli Parmak,
   //    Kabartmalı Yumruk Bölgesi / Punch Zone ve Neopren Bilek Bandı)
   // ==========================================================
-  createGoalkeeperGlove(isLeft = true, gloveColorHex = 0x00ff88, gloveStyle = 'gloves_standard') {
+  createGoalkeeperGlove(isLeft = true, gloveColorHex = 0x80939a, gloveStyle = 'gloves_standard') {
     const gloveGroup = new THREE.Group();
 
     let palmColor = gloveColorHex;
@@ -553,10 +570,10 @@ class PlayerModels {
       strapColor = 0xf1c40f;
       isMetallicGlove = true;
     } else if (gloveStyle === 'gloves_cyber_reflex') {
-      palmColor = 0x00ff88;
+      palmColor = gloveColorHex;
       punchColor = 0x00f2fe;
       backColor = 0x050510;
-      strapColor = 0x00ff88;
+      strapColor = gloveColorHex;
       isMetallicGlove = true;
     }
 
@@ -644,7 +661,7 @@ class PlayerModels {
   // ==========================================================
   // KALECİ 3D MODELİ OLUŞTURMA (Modern Atletik Dev Kaleci - 1.96m Heybetli Duruş)
   // ==========================================================
-  createGoalkeeper(colorHex = 0x00ff88, gloveStyle = null, kitStyle = 'kit_club') {
+  createGoalkeeper(colorHex = 0x607d72, gloveStyle = null, kitStyle = 'kit_club') {
     if (this.goalkeeper) {
       this.scene.remove(this.goalkeeper.group);
       this.goalkeeper = null;
@@ -654,7 +671,7 @@ class PlayerModels {
 
     const group = new THREE.Group();
     const visualGroup = new THREE.Group();
-    // Kaleci daha uzun boylu ve geniş kanat açıklığına sahiptir (Courtois / Neuer oranı)
+    // Kaleci oyunculardan biraz uzun ve geniş kanat açıklıklıdır.
     visualGroup.scale.set(1.05, 1.06, 1.05);
     group.add(visualGroup);
 
@@ -663,7 +680,14 @@ class PlayerModels {
     visualGroup.add(torsoData.group);
 
     // 2. Anatomik Kafa & Saç Bandı
-    const head = this.createAthleticHead(0xffdbac, 0x2c1d11, true, 0x111111, 'hair_fade');
+    const keeperLooks = [
+      { skin: 0xc98962, hair: 0x24180f, style: 'hair_buzz' },
+      { skin: 0xe0ac79, hair: 0x171717, style: 'hair_fade' },
+      { skin: 0x9b6547, hair: 0x20170f, style: 'hair_afro' }
+    ];
+    const matchSeed = (window.careerManager && Number(window.careerManager.currentMatchIndex)) || 0;
+    const keeperLook = keeperLooks[Math.abs(matchSeed) % keeperLooks.length];
+    const head = this.createAthleticHead(keeperLook.skin, keeperLook.hair, false, 0xffffff, keeperLook.style);
     head.position.y = 1.74;
     visualGroup.add(head);
 
@@ -685,8 +709,8 @@ class PlayerModels {
     visualGroup.add(rHipPad);
 
     // 4. Bacaklar, Çizgili Tozluklar ve Kramponlar
-    const leftLeg = this.createAthleticLeg(true, 0xffdbac, 0x0f172a, colorHex, 0x111827, 0x00ff88);
-    const rightLeg = this.createAthleticLeg(false, 0xffdbac, 0x0f172a, colorHex, 0x111827, 0x00ff88);
+    const leftLeg = this.createAthleticLeg(true, keeperLook.skin, 0x0f172a, colorHex, 0x111827, 0x9bbbc3);
+    const rightLeg = this.createAthleticLeg(false, keeperLook.skin, 0x0f172a, colorHex, 0x111827, 0x9bbbc3);
     visualGroup.add(leftLeg);
     visualGroup.add(rightLeg);
 
@@ -707,7 +731,8 @@ class PlayerModels {
     lElbow.position.set(0, -0.24, -0.03);
     leftArmGroup.add(lElbow);
 
-    const leftGlove = this.createGoalkeeperGlove(true, 0x00ff88, activeGloveStyle);
+    const gloveTint = new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), 0.55).getHex();
+    const leftGlove = this.createGoalkeeperGlove(true, gloveTint, activeGloveStyle);
     leftGlove.position.y = -0.55;
     leftArmGroup.add(leftGlove);
     visualGroup.add(leftArmGroup);
@@ -723,7 +748,7 @@ class PlayerModels {
     rElbow.position.set(0, -0.24, -0.03);
     rightArmGroup.add(rElbow);
 
-    const rightGlove = this.createGoalkeeperGlove(false, 0x00ff88, activeGloveStyle);
+    const rightGlove = this.createGoalkeeperGlove(false, gloveTint, activeGloveStyle);
     rightGlove.position.y = -0.55;
     rightArmGroup.add(rightGlove);
     visualGroup.add(rightArmGroup);
@@ -811,6 +836,7 @@ class PlayerModels {
 
     // Baş Üstünde Oyuncu İsim Etiketi
     const labelSprite = this.createNameLabelSprite(String(name || 'YILDIZ'), 'rgba(0, 242, 254, 0.88)', '#0a1424');
+    labelSprite.visible = false;
     group.add(labelSprite);
 
     group.position.copy(kickerPos);
@@ -1234,7 +1260,7 @@ class PlayerModels {
   }
 
   // ==========================================================
-  // QUARESMA / MODRIC İKONİK TRİVELA ANİMASYONU (Koşarak Yaklaşma + Dış Ayak Kamçısı)
+  // dış ayak / sol ayak İKONİK TRİVELA ANİMASYONU (Koşarak Yaklaşma + Dış Ayak Kamçısı)
   // ==========================================================
   triggerTrivelaAnimation(arg1, arg2, arg3, arg4 = null) {
     let onImpactCallback = null;
@@ -1488,35 +1514,39 @@ class PlayerModels {
       const offset = (i - (count - 1) / 2) * 0.76;
       const pos = wallCenter.clone().add(perpDir.clone().multiplyScalar(offset));
 
+      const rosterLooks = [
+        { skin: 0xb87551, hair: 0x211910, style: 'hair_buzz', height: 0.96, shorts: 0x182536 },
+        { skin: 0xe0ac79, hair: 0x2a1b12, style: 'hair_fade', height: 1.03, shorts: 0x253447 },
+        { skin: 0x8c583f, hair: 0x17120f, style: 'hair_afro', height: 1.07, shorts: 0x1d2c3a },
+        { skin: 0xd39a70, hair: 0x453323, style: 'hair_samurai', height: 0.99, shorts: 0x293746 },
+        { skin: 0xa66b4a, hair: 0x29211b, style: 'hair_fade', height: 1.05, shorts: 0x202e3c }
+      ];
+      const look = rosterLooks[i % rosterLooks.length];
+      visualGroup.scale.set(0.98, look.height, 1);
       const torsoData = this.createAthleticTorso(jerseyColorHex, i + 3, 'BARAJ', false);
       visualGroup.add(torsoData.group);
 
-      const head = this.createAthleticHead(0xe0ac69, 0x111111, false);
+      const head = this.createAthleticHead(look.skin, look.hair, false, 0xffffff, look.style);
       head.position.y = 1.74;
       visualGroup.add(head);
 
-      const shortsMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+      const shortsMat = new THREE.MeshStandardMaterial({ color: look.shorts, roughness: 0.82 });
       const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.32, 0.27), shortsMat);
       shorts.position.y = 0.86;
       shorts.castShadow = true;
       visualGroup.add(shorts);
 
-      const lLeg = this.createAthleticLeg(true, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xf1c40f, 'boot_copa', 0xffffff);
-      const rLeg = this.createAthleticLeg(false, 0xe0ac69, jerseyColorHex, 0xffffff, 0x111827, 0xf1c40f, 'boot_copa', 0xffffff);
+      const lLeg = this.createAthleticLeg(true, look.skin, jerseyColorHex, 0xffffff, 0x111827, 0x9bbbc3, 'boot_copa', 0xffffff);
+      const rLeg = this.createAthleticLeg(false, look.skin, jerseyColorHex, 0xffffff, 0x111827, 0x9bbbc3, 'boot_copa', 0xffffff);
       visualGroup.add(lLeg);
       visualGroup.add(rLeg);
 
-      // Baraj oyuncuları kasıklarını korur
-      const armMat = new THREE.MeshStandardMaterial({ color: jerseyColorHex, roughness: 0.5 });
-      const armGeo = new THREE.CylinderGeometry(0.065, 0.055, 0.48, 10);
-      const lArm = new THREE.Mesh(armGeo, armMat);
-      lArm.position.set(-0.16, 1.05, 0.16);
-      lArm.rotation.set(0.6, 0.3, -0.4);
-      visualGroup.add(lArm);
-      const rArm = new THREE.Mesh(armGeo, armMat);
-      rArm.position.set(0.16, 1.05, 0.16);
-      rArm.rotation.set(0.6, -0.3, 0.4);
-      visualGroup.add(rArm);
+      // Baraj oyuncuları ellerini gövde önünde tutar; aynı eklemli rig kullanılır.
+      const arms = this.createAthleticArms(jerseyColorHex, false, look.skin);
+      arms.leftArmGroup.rotation.set(0.82, 0, -0.18);
+      arms.rightArmGroup.rotation.set(0.82, 0, 0.18);
+      visualGroup.add(arms.leftArmGroup);
+      visualGroup.add(arms.rightArmGroup);
 
       defGroup.position.copy(pos);
       const wallAngle = Math.atan2(lookTarget.x - pos.x, lookTarget.z - pos.z);
@@ -1868,8 +1898,8 @@ class PlayerModels {
     shorts.castShadow = true;
     visualGroup.add(shorts);
 
-    const lLeg = this.createAthleticLeg(true, 0xffdbac, 0xffffff, jerseyColorHex, 0x111827, 0x00ff88);
-    const rLeg = this.createAthleticLeg(false, 0xffdbac, 0xffffff, jerseyColorHex, 0x111827, 0x00ff88);
+    const lLeg = this.createAthleticLeg(true, 0xffdbac, 0xffffff, jerseyColorHex, 0x111827, 0x9bbbc3);
+    const rLeg = this.createAthleticLeg(false, 0xffdbac, 0xffffff, jerseyColorHex, 0x111827, 0x9bbbc3);
     visualGroup.add(lLeg);
     visualGroup.add(rLeg);
 

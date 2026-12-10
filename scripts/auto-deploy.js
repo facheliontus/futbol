@@ -436,7 +436,7 @@ function renderAndSaveReport(entry, pushResultText) {
 
   const reportText = lines.join('\n');
   fs.writeFileSync(REPORT_FILE, '\uFEFF' + reportText.replace(/\n/g, '\r\n'), 'utf8');
-  console.log('\n' + reportText + '\n');
+  process.stdout.write('\n' + reportText + '\n');
 }
 
 function parseCliArgs() {

@@ -5,7 +5,7 @@
 class BallPhysics {
   constructor(scene) {
     this.scene = scene;
-    this.radius = 0.22; // FIFA 5 numara top yarıçapı
+    this.radius = 0.22; // oyun 5 numara top yarıçapı
     this.mass = 0.43;   // kg
 
     // Fizik Sabitleri
@@ -190,7 +190,7 @@ class BallPhysics {
         ctx.fill();
       }
     } else {
-      // FIFA QUALITY PRO (Standart)
+      // oyun QUALITY PRO (Standart)
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, 1024, 512);
 
@@ -368,7 +368,7 @@ class BallPhysics {
     }
   }
 
-  // ŞUT ATEŞLEME (Gelişmiş Trivela, Roberto Carlos Falso ve Füze Şut Fiziği)
+  // ŞUT ATEŞLEME (Gelişmiş Trivela, uzun mesafe vuruşu Falso ve Sert vuruş Şut Fiziği)
   shoot(dirX, dirY, power = 25, curl = 0, isTrivela = false, preferredFoot = 'R', shotType = 'curve') {
     this.isPass = false;
     this.onPassArrival = null;
@@ -391,7 +391,7 @@ class BallPhysics {
       // Trivela: Dış ayakla topu kamçılayarak daha sert ve late-swerve kavis üretir
       this.curveAccelX = curl * 13.5;
     } else if (shotType === 'power') {
-      // Füze / Sert üst vuruş: Düşük kavis, yüksek hız ve knuckleball rotası
+      // Sert vuruş / Sert üst vuruş: Düşük kavis, yüksek hız ve knuckleball rotası
       this.curveAccelX = curl * 4.8;
     } else {
       // Standart kavis / plase
@@ -645,7 +645,7 @@ class BallPhysics {
     if (!this.hasHitPost && stadium) {
       const halfW = stadium.goalWidth / 2;
       const h = stadium.goalHeight;
-      const postR = 0.07; // Gerçek FIFA direk yarıçapı
+      const postR = 0.07; // Gerçek oyun direk yarıçapı
 
       if (Math.abs(this.position.z - stadium.goalZ) < 0.28) {
         // Sol direk kontrolü

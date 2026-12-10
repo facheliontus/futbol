@@ -1,8 +1,7 @@
 // ==========================================================
 // ONLINE ÇOK OYUNCULU ODA SİSTEMİ (online.js)
 // 1v1 Düello (Forvet vs Kaleci) & 2 Kişilik Eşli Hücum (Co-op vs Bot Kaleci)
-// Çift Katmanlı Mimari: WebRTC P2P (0ms Lag) + Firebase RTDB Kesintisiz Bulut Aktarımı
-// "Bağlanılıyor"da takılma sorununu %100 ortadan kaldıran garanti bağlantı sistemi
+// WebRTC P2P ve Firebase aktarım seçenekleri
 // ==========================================================
 
 // CO-OP 2 KİŞİLİK EŞLİ HÜCUM VARYASYONLARI
@@ -17,9 +16,9 @@ const COOP_SCENARIOS = [
     curl: -0.45,
     flightDuration: 1.15,
     hasWall: false,
-    roleTitle1: '🎯 ORTA AÇAN (KANAT)',
+    roleTitle1: ' ORTA AÇAN (KANAT)',
     roleDesc1: 'Ceza sahasında bekleyen arkadaşına kavisli orta kes!',
-    roleTitle2: '💥 BİTİRİCİ (FORVET)',
+    roleTitle2: ' BİTİRİCİ (FORVET)',
     roleDesc2: 'Orta gelirken ceza sahasında pozisyon al, kaleye voleyi yapıştır!'
   },
   {
@@ -32,25 +31,25 @@ const COOP_SCENARIOS = [
     curl: 0.1,
     flightDuration: 0.95,
     hasWall: true,
-    roleTitle1: '⚡ DUVAR PASI (ORTA SAHA)',
+    roleTitle1: ' DUVAR PASI (ORTA SAHA)',
     roleDesc1: 'Arkadaşının koşu yoluna savunma arkasına pası yuvarla!',
-    roleTitle2: '🏃 GOLCÜ (FORVET)',
+    roleTitle2: ' GOLCÜ (FORVET)',
     roleDesc2: 'Pası kontrol ettiğin an kaleciyi gör ve uzak köşeye bırak!'
   },
   {
     id: 'edge_box_rocket',
-    title: 'CEZA SAHASI DIŞI AL-VER & 115 KM/H FÜZE',
-    desc: 'Kanattan ceza yayına yerden sert pas çıkar, yay üzerinden gelişine tek vuruşla çatala füze gönder!',
+    title: 'CEZA SAHASI DIŞI AL-VER & 115 KM/H Sert vuruş',
+    desc: 'Kanattan ceza yayına yerden sert pas çıkar, yay üzerinden gelişine tek vuruşla çatala Sert vuruş gönder!',
     passerPos: { x: -9.0, y: 0.11, z: 18.0 },
     shooterPos: { x: 0.0, y: 0.11, z: 20.0 },
     arcHeight: 0.25,
     curl: 0.0,
     flightDuration: 0.9,
     hasWall: false,
-    roleTitle1: '🎯 YAY ÜZERİNE PAS (KANAT)',
+    roleTitle1: ' YAY ÜZERİNE PAS (KANAT)',
     roleDesc1: 'Ceza sahası yayına arkadaşına yerden sert pas çıkar!',
-    roleTitle2: '💣 ŞUTÖR (10 NUMARA)',
-    roleDesc2: 'Yay üzerinde beklemeden gelişine çatala 115 km/h füze çek!'
+    roleTitle2: ' ŞUTÖR (10 NUMARA)',
+    roleDesc2: 'Yay üzerinde beklemeden gelişine çatala 115 km/h Sert vuruş çek!'
   },
   {
     id: 'cross_header',
@@ -62,9 +61,9 @@ const COOP_SCENARIOS = [
     curl: 0.5,
     flightDuration: 1.2,
     hasWall: false,
-    roleTitle1: '📐 ARKA DİREĞE ORTA (KANAT)',
+    roleTitle1: ' ARKA DİREĞE ORTA (KANAT)',
     roleDesc1: 'Arka direkte bekleyen arkadaşına yüksek aşırtma orta kes!',
-    roleTitle2: '🦅 KAFA VURUŞU (FORVET)',
+    roleTitle2: ' KAFA VURUŞU (FORVET)',
     roleDesc2: 'Havalanan topa yüksel ve kalecinin tersine kafayı vur!'
   },
   {
@@ -78,9 +77,9 @@ const COOP_SCENARIOS = [
     flightDuration: 0.95,
     hasWall: true,
     isFreeKick: true,
-    roleTitle1: '🧠 ASİSTÇİ (FRİKİKÇİ)',
+    roleTitle1: ' ASİSTÇİ (FRİKİKÇİ)',
     roleDesc1: 'Baraja vurmak yerine boşa kaçan arkadaşına pası aktar!',
-    roleTitle2: '⚡ BİTİRİCİ (GİZLİ GOLCÜ)',
+    roleTitle2: ' BİTİRİCİ (GİZLİ GOLCÜ)',
     roleDesc2: 'Barajın arkasından fırla ve kaleci açıyı kapatmadan golü at!'
   }
 ];
@@ -90,27 +89,27 @@ const FREEKICK_TOURNEY_SPOTS = [
   { title: '1. TUR: 19m MERKEZ FRİKİK', distance: 19, spotX: 0.0, wall: 4 },
   { title: '2. TUR: 22m SOL ÇAPRAZ FRİKİK', distance: 22, spotX: -4.2, wall: 4 },
   { title: '3. TUR: 24m SAĞ ÇAPRAZ FRİKİK', distance: 24, spotX: 4.5, wall: 4 },
-  { title: '4. TUR: 27m UZAK FÜZE FRİKİĞİ', distance: 27, spotX: -1.8, wall: 5 },
+  { title: '4. TUR: 27m UZAK Sert vuruş FRİKİĞİ', distance: 27, spotX: -1.8, wall: 5 },
   { title: '5. TUR: 21m FİNAL FRİKİĞİ', distance: 21, spotX: 2.2, wall: 5 }
 ];
 
 const ONLINE_MODES = {
   coop: {
-    label: '🤝 2 KİŞİLİK EŞLİ HÜCUM (BOT KALECİ)',
+    label: ' 2 KİŞİLİK EŞLİ HÜCUM (BOT KALECİ)',
     shortTitle: '2 Kişilik Eşli Hücum',
     badgeColor: '#00ff88',
     maxRounds: 6,
     next: 'duel'
   },
   duel: {
-    label: '🧤 1v1 DÜELLO (KALECİ & FORVET)',
+    label: ' 1v1 DÜELLO (KALECİ & FORVET)',
     shortTitle: '1v1 Düello',
     badgeColor: '#00f2fe',
     maxRounds: 5,
     next: 'freekick'
   },
   freekick: {
-    label: "🎯 5'Lİ FRİKİK TURNUVASI (SIRA SIRA)",
+    label: " 5'Lİ FRİKİK TURNUVASI (SIRA SIRA)",
     shortTitle: "5'li Frikik Turnuvası",
     badgeColor: '#ffd700',
     maxRounds: 10,
@@ -313,7 +312,7 @@ class OnlineManager {
       });
       if (fbRes.ok) {
         this.firebaseRoomReady = true;
-        console.log(`[Host] Firebase odası oluşturuldu: #${this.roomCode}`);
+
       } else {
         this.firebaseRoomReady = false;
         console.warn(`[Host] Firebase yazma reddedildi (HTTP ${fbRes.status}), doğrudan WebRTC P2P modunda devam ediliyor.`);
@@ -324,14 +323,14 @@ class OnlineManager {
     }
 
     if (typeof Peer === 'undefined' && !this.firebaseRoomReady) {
-      this.updateStatusText("❌ Online bağlantı sunucularına ulaşılamadı! İnternetinizi kontrol edip tekrar deneyin.", "error");
+      this.updateStatusText(" Online bağlantı sunucularına ulaşılamadı! İnternetinizi kontrol edip tekrar deneyin.", "error");
       return;
     }
 
     // UI'ı bekleme moduna geçir
     this.showHostWaitingUI(this.roomCode);
     if (!this.firebaseRoomReady) {
-      this.updateStatusText(`⏳ Oda #${this.roomCode} P2P sunucuya bağlanıyor...`, "waiting");
+      this.updateStatusText(` Oda #${this.roomCode} P2P sunucuya bağlanıyor...`, "waiting");
     }
 
     // 2. Firebase erişilebilir ise SSE + Heartbeat başlat
@@ -361,14 +360,14 @@ class OnlineManager {
         this.peer.on('open', (id) => {
           if (this.roomCode !== activeCode) return;
           this.peerReady = true;
-          console.log('[Host] WebRTC Peer ID hazır:', id);
+
           const modeName = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).shortTitle;
           this.updateStatusText(`[${modeName}] Oda Kodu #${activeCode} hazır! Arkadaşın bekleniyor...`, "waiting");
         });
 
         this.peer.on('connection', (conn) => {
           if (this.roomCode !== activeCode) return;
-          console.log('[Host] WebRTC P2P bağlantısı geldi!');
+
           this.conn = conn;
           this.setupPeerConnectionHandlers();
         });
@@ -382,13 +381,13 @@ class OnlineManager {
             return;
           }
           if (!this.firebaseRoomReady && !this.peerReady) {
-            this.updateStatusText(`❌ P2P oda sunucusuna bağlanılamadı (${err.type || 'ağ hatası'}). Tekrar deneyin.`, "error");
+            this.updateStatusText(` P2P oda sunucusuna bağlanılamadı (${err.type || 'ağ hatası'}). Tekrar deneyin.`, "error");
           }
         });
       } catch (err) {
         console.warn('[Host] PeerJS başlatılamadı:', err);
         if (!this.firebaseRoomReady) {
-          this.updateStatusText("❌ Online P2P motoru başlatılamadı!", "error");
+          this.updateStatusText(" Online P2P motoru başlatılamadı!", "error");
         }
       }
     }
@@ -412,7 +411,6 @@ class OnlineManager {
           // Misafir odaya bağlandıysa
           if ((data.status === 'matched' || data.guestId) && !this.connected) {
             this.remotePlayerName = data.guestName || 'Misafir Oyuncu';
-            console.log('[Host] Misafir odaya katıldı:', this.remotePlayerName);
 
             // Kanal dinleyicisini başlat (Misafir mesajları)
             this.listenToMessageChannel(code, 'guestMsg');
@@ -420,7 +418,7 @@ class OnlineManager {
             // WebRTC 3.5 saniyede açılmazsa otomatik Firebase bulut aktarımına geç
             this.connectionWatchdogTimer = setTimeout(() => {
               if (!this.connected) {
-                console.log('[Host] WebRTC doğrudan bağlantı gecikti. Firebase Kesintisiz Bulut Aktarımı ile maç başlatılıyor!');
+
                 this.onConnectionEstablished('firebase');
               }
             }, 3200);
@@ -478,7 +476,7 @@ class OnlineManager {
     this.roomCode = rawCode;
     this.isHost = false;
 
-    this.updateStatusText(`🔍 #${this.roomCode} kodlu oda aranıyor...`, "waiting");
+    this.updateStatusText(` #${this.roomCode} kodlu oda aranıyor...`, "waiting");
 
     // 1. Firebase odasını kontrol et (erişim varsa hızlı doğrulama + hibrit aktarım)
     let firebaseOk = false;
@@ -503,12 +501,12 @@ class OnlineManager {
     );
 
     if (firebaseOk && roomData && roomData.hostId && !hasValidFirebaseRoom) {
-      this.updateStatusText(`❌ #${this.roomCode} kodlu odanın süresi dolmuş! Yeni oda kurun.`, "error");
+      this.updateStatusText(` #${this.roomCode} kodlu odanın süresi dolmuş! Yeni oda kurun.`, "error");
       return;
     }
 
     if (hasValidFirebaseRoom && roomData.status === 'in_game' && roomData.guestId && roomData.guestId !== this.playerId) {
-      this.updateStatusText(`⚠️ #${this.roomCode} numaralı odada şu an maç oynanıyor!`, "error");
+      this.updateStatusText(` #${this.roomCode} numaralı odada şu an maç oynanıyor!`, "error");
       return;
     }
 
@@ -518,7 +516,7 @@ class OnlineManager {
       this.remotePlayerName = roomData.hostName || 'Ev Sahibi';
       this.gameMode = ONLINE_MODES[roomData.gameMode] ? roomData.gameMode : 'coop';
       this.maxRounds = ONLINE_MODES[this.gameMode].maxRounds;
-      this.updateStatusText(`🟢 #${this.roomCode} (${this.remotePlayerName}) odasına bağlanılıyor...`, "waiting");
+      this.updateStatusText(` #${this.roomCode} (${this.remotePlayerName}) odasına bağlanılıyor...`, "waiting");
 
       // Odaya misafir olarak kayıt ol
       try {
@@ -532,7 +530,7 @@ class OnlineManager {
             updatedAt: Date.now()
           })
         });
-        console.log(`[Guest] Firebase odasına katılım bildirildi: #${this.roomCode}`);
+
       } catch (err) {
         console.warn("[Guest] Katılım kaydı hatası:", err);
       }
@@ -541,10 +539,10 @@ class OnlineManager {
       this.listenToMessageChannel(this.roomCode, 'hostMsg');
     } else {
       if (typeof Peer === 'undefined') {
-        this.updateStatusText(`❌ #${this.roomCode} odasına ulaşılamadı (Online motoru yüklenemedi).`, "error");
+        this.updateStatusText(` #${this.roomCode} odasına ulaşılamadı (Online motoru yüklenemedi).`, "error");
         return;
       }
-      this.updateStatusText(`🔗 #${this.roomCode} odasına doğrudan P2P bağlanılıyor...`, "waiting");
+      this.updateStatusText(` #${this.roomCode} odasına doğrudan P2P bağlanılıyor...`, "waiting");
     }
 
     // WebRTC Doğrudan P2P Bağlantısı (Firebase kapalı olsa da tam çalışır)
@@ -559,7 +557,7 @@ class OnlineManager {
 
         this.peer.on('open', () => {
           if (this.roomCode !== activeCode) return;
-          console.log('[Guest] WebRTC Peer açıldı, bağlanılıyor:', targetPeerId);
+
           this.conn = this.peer.connect(targetPeerId, { reliable: true });
           this.setupPeerConnectionHandlers();
         });
@@ -573,16 +571,16 @@ class OnlineManager {
               this.connectionWatchdogTimer = null;
             }
             if (err.type === 'peer-unavailable') {
-              this.updateStatusText(`❌ #${activeCode} kodlu oda bulunamadı veya ev sahibi odadan çıktı! Kodu kontrol edin.`, "error");
+              this.updateStatusText(` #${activeCode} kodlu oda bulunamadı veya ev sahibi odadan çıktı! Kodu kontrol edin.`, "error");
             } else {
-              this.updateStatusText(`❌ Bağlantı hatası (${err.type || 'WebRTC'}). Kodu kontrol edip tekrar deneyin.`, "error");
+              this.updateStatusText(` Bağlantı hatası (${err.type || 'WebRTC'}). Kodu kontrol edip tekrar deneyin.`, "error");
             }
           }
         });
       } catch (err) {
         console.warn('[Guest] PeerJS başlatılamadı:', err);
         if (!this.firebaseRoomReady) {
-          this.updateStatusText(`❌ P2P bağlantı başlatılamadı!`, "error");
+          this.updateStatusText(` P2P bağlantı başlatılamadı!`, "error");
           return;
         }
       }
@@ -594,14 +592,14 @@ class OnlineManager {
     if (this.firebaseRoomReady) {
       this.connectionWatchdogTimer = setTimeout(() => {
         if (!this.connected && this.roomCode === activeCode) {
-          console.log('[Guest] WebRTC doğrudan bağlantı gecikti. Firebase Kesintisiz Bulut Aktarımı ile maç başlatılıyor!');
+
           this.onConnectionEstablished('firebase');
         }
       }, 3200);
     } else {
       this.connectionWatchdogTimer = setTimeout(() => {
         if (!this.connected && this.roomCode === activeCode) {
-          this.updateStatusText(`❌ #${activeCode} odasına bağlanılamadı (zaman aşımı). Ev sahibinin odada beklediğinden emin olun.`, "error");
+          this.updateStatusText(` #${activeCode} odasına bağlanılamadı (zaman aşımı). Ev sahibinin odada beklediğinden emin olun.`, "error");
         }
       }, 12000);
     }
@@ -613,7 +611,7 @@ class OnlineManager {
 
     const onOpen = () => {
       if (this.connected) return;
-      console.log('⚡ WebRTC P2P Doğrudan Veri Kanalı Açıldı!');
+
       if (this.connectionWatchdogTimer) {
         clearTimeout(this.connectionWatchdogTimer);
         this.connectionWatchdogTimer = null;
@@ -633,7 +631,7 @@ class OnlineManager {
 
     this.conn.on('close', () => {
       if (this.transport === 'webrtc') {
-        console.log("WebRTC kapandı, Firebase bulut aktarımına geçiliyor...");
+
         this.transport = 'firebase';
       }
     });
@@ -701,12 +699,11 @@ class OnlineManager {
     this.isOnlineMatch = true;
     this.transport = transportType;
 
-    const transportLabel = (transportType === 'webrtc') 
-      ? '⚡ ULTRA DÜŞÜK GECİKME (P2P)' 
-      : '☁️ KESİNTİSİZ BULUT AKTARIMI';
+    const transportLabel = (transportType === 'webrtc')
+      ? 'DOĞRUDAN BAĞLANTI (P2P)'
+      : 'BULUT AKTARIMI';
 
-    console.log(`[OnlineManager] Maç Başlatılıyor! Aktarım: ${transportLabel}`);
-    this.updateStatusText(`🟢 RAKİP BAĞLANDI! [${transportLabel}] SAHA YÜKLENİYOR...`, "success");
+    this.updateStatusText(` RAKİP BAĞLANDI! [${transportLabel}] SAHA YÜKLENİYOR...`, "success");
 
     // Kariyer Profili ve Handshake Gönder
     const p = window.careerManager && window.careerManager.player;
@@ -830,7 +827,7 @@ class OnlineManager {
           ? data.careerProfile.name
           : (data.name || (data.careerProfile && data.careerProfile.name));
         if (incomingName) {
-          this.remotePlayerName = incomingName;
+          this.remotePlayerName = stripInterfaceEmoji(incomingName) || 'Oyuncu';
         }
         if (!this.isHost && data.gameMode && ONLINE_MODES[data.gameMode]) {
           const modeChanged = (this.gameMode !== data.gameMode);
@@ -941,7 +938,7 @@ class OnlineManager {
         if (this.game) {
           this.coopScore = data.coopScore || this.coopScore;
           if (data.outcome === 'goal') {
-            this.game.showGoalBanner("GOOOOOOL! HARİKA HÜCUM ORGANİZASYONU! 🚀");
+            this.game.showGoalBanner("GOOOOOOL! HARİKA HÜCUM ORGANİZASYONU! ");
             if (window.uiManager) window.uiManager.launchConfetti();
           } else if (data.outcome === 'save') {
             this.game.showGoalBanner("BOT KALECİ ÇIKARDI! KORNER!");
@@ -1023,7 +1020,7 @@ class OnlineManager {
 
     // 1v1 DÜELLO SENARYOSU
     const isStriker = (this.myRole === 'striker');
-    const roleText = isStriker ? "⚡ ŞUT ÇEKEN (FORVET)" : "🧤 KALEYİ KORU (KALECİ)";
+    const roleText = isStriker ? " ŞUT ÇEKEN (FORVET)" : " KALEYİ KORU (KALECİ)";
 
     const scenario = {
       type: (this.currentRound % 2 === 1) ? 'freekick' : 'penalty',
@@ -1058,8 +1055,8 @@ class OnlineManager {
     const activeName = isMyTurn ? this.localPlayerName : this.remotePlayerName;
 
     const roundLabel = isSuddenDeath
-      ? `🔥 ALTIN FRİKİK #${shotNum}`
-      : `🎯 FRİKİK TURNUVASI (${shotNum}/${this.freekickMaxPerPlayer})`;
+      ? ` ALTIN FRİKİK #${shotNum}`
+      : ` FRİKİK TURNUVASI (${shotNum}/${this.freekickMaxPerPlayer})`;
 
     const scenario = {
       type: 'freekick',
@@ -1069,7 +1066,7 @@ class OnlineManager {
       title: `${roundLabel} — ${spot.title}`,
       desc: isMyTurn
         ? `Sıra SENDE (${shotNum}/${this.freekickMaxPerPlayer})! Barajın üstünden 90'a falsola!`
-        : `👀 Sıra ${activeName} oyuncusunda (${shotNum}/${this.freekickMaxPerPlayer})! Rakibin vuruşu izleniyor...`,
+        : ` Sıra ${activeName} oyuncusunda (${shotNum}/${this.freekickMaxPerPlayer})! Rakibin vuruşu izleniyor...`,
       distance: spot.distance,
       spotX: spot.spotX,
       wall: spot.wall
@@ -1079,7 +1076,7 @@ class OnlineManager {
       this.game.career.player.position = 'ST';
     }
 
-    this.updateOnlineHUD(scenario, isMyTurn ? '⚡ SIRA SENDE (ŞUTOR)' : `👀 İZLEYİCİ (${activeName})`);
+    this.updateOnlineHUD(scenario, isMyTurn ? ' SIRA SENDE (ŞUTOR)' : ` İZLEYİCİ (${activeName})`);
     this.game.setupScenario(scenario);
     this.updateFreekickTrackerUI(isHostTurn ? 'host' : 'guest');
   }
@@ -1118,12 +1115,12 @@ class OnlineManager {
 
     if (this.game) {
       if (outcome === 'goal') {
-        this.game.showGoalBanner(`⚽ GOOOOL! (${shooterSide === 'host' ? (this.isHost ? this.localPlayerName : this.remotePlayerName) : (this.isHost ? this.remotePlayerName : this.localPlayerName)})`);
+        this.game.showGoalBanner(` GOOOOL! (${shooterSide === 'host' ? (this.isHost ? this.localPlayerName : this.remotePlayerName) : (this.isHost ? this.remotePlayerName : this.localPlayerName)})`);
         if (window.uiManager && this.isMyFreekickTurn()) window.uiManager.launchConfetti();
       } else if (outcome === 'save') {
-        this.game.showGoalBanner('🧤 BOT KALECİ KURTARDI!');
+        this.game.showGoalBanner(' BOT KALECİ KURTARDI!');
       } else {
-        this.game.showGoalBanner('❌ FRİKİK DIŞARI GİTTİ!');
+        this.game.showGoalBanner(' FRİKİK DIŞARI GİTTİ!');
       }
     }
 
@@ -1147,7 +1144,7 @@ class OnlineManager {
 
       this.currentRound += 1;
       if (this.currentRound === regularTotal + 1 && this.game) {
-        this.game.showGoalBanner('🔥 EŞİTLİK! ALTIN FRİKİK SERİSİ BAŞLADI!');
+        this.game.showGoalBanner(' EŞİTLİK! ALTIN FRİKİK SERİSİ BAŞLADI!');
       }
 
       this.send({
@@ -1182,13 +1179,13 @@ class OnlineManager {
       for (let i = 0; i < totalSlots; i++) {
         const res = arr[i];
         if (res === 'goal') {
-          html += '<span class="fk-slot goal" title="Gol">⚽</span>';
+          html += '<span class="fk-slot goal" title="Gol"></span>';
         } else if (res === 'save') {
-          html += '<span class="fk-slot save" title="Kaleci Kurtardı">🧤</span>';
+          html += '<span class="fk-slot save" title="Kaleci Kurtardı"></span>';
         } else if (res === 'miss') {
-          html += '<span class="fk-slot miss" title="Kaçtı">❌</span>';
+          html += '<span class="fk-slot miss" title="Kaçtı"></span>';
         } else if (i === arr.length && activeSide === side) {
-          html += '<span class="fk-slot active" title="Sıradaki Vuruş">🎯</span>';
+          html += '<span class="fk-slot active" title="Sıradaki Vuruş"></span>';
         } else {
           html += '<span class="fk-slot pending">·</span>';
         }
@@ -1216,16 +1213,16 @@ class OnlineManager {
     const text = document.getElementById('online-result-text');
     const score = document.getElementById('online-result-score');
 
-    const formatIcons = (arr) => (arr || []).map((r) => (r === 'goal' ? '⚽' : (r === 'save' ? '🧤' : '❌'))).join(' ');
+    const formatIcons = (arr) => (arr || []).map((r) => (r === 'goal' ? '' : (r === 'save' ? '' : ''))).join(' ');
     const hostName = this.isHost ? this.localPlayerName : this.remotePlayerName;
     const guestName = this.isHost ? this.remotePlayerName : this.localPlayerName;
 
     if (isWinner) {
-      title.innerText = "🏆 FRİKİK TURNUVASI ŞAMPİYONU SENSİN!";
+      title.innerText = " FRİKİK TURNUVASI ŞAMPİYONU SENSİN!";
       title.style.color = "#ffd700";
       if (window.uiManager) window.uiManager.launchConfetti();
     } else {
-      title.innerText = "🥈 FRİKİK TURNUVASI BİTTİ!";
+      title.innerText = " FRİKİK TURNUVASI BİTTİ!";
       title.style.color = "#00f2fe";
     }
 
@@ -1461,7 +1458,7 @@ class OnlineManager {
     const remoteLabel = (this.remotePlayerName || 'ARKADAŞIN').toUpperCase();
     if (homeTeamEl) homeTeamEl.innerText = this.isHost ? localLabel : remoteLabel;
     if (awayTeamEl) awayTeamEl.innerText = this.isHost ? remoteLabel : localLabel;
-    if (scoreEl) scoreEl.innerText = `🤝 ${this.coopScore.goals}/${this.coopScore.attempts}`;
+    if (scoreEl) scoreEl.innerText = ` ${this.coopScore.goals}/${this.coopScore.attempts}`;
   }
 
   // OYUN BİTTİ EKRANLARI
@@ -1475,16 +1472,16 @@ class OnlineManager {
     const score = document.getElementById('online-result-score');
 
     if (isDraw) {
-      title.innerText = "🤝 DOSTLUK KAZANDI: BERABERE!";
+      title.innerText = " DOSTLUK KAZANDI: BERABERE!";
       title.style.color = "#f1c40f";
       text.innerText = "Nefes kesen penaltı düellosu berabere bitti!";
     } else if (isWinner) {
-      title.innerText = "🏆 ŞAMPİYON SENSİN! TEBRİKLER!";
+      title.innerText = " ŞAMPİYON SENSİN! TEBRİKLER!";
       title.style.color = "#00ff88";
       text.innerText = `${this.remotePlayerName} karşısında sahadan zaferle ayrıldın!`;
       if (window.uiManager) window.uiManager.launchConfetti();
     } else {
-      title.innerText = "🥈 MAÇ BİTTİ!";
+      title.innerText = " MAÇ BİTTİ!";
       title.style.color = "#e74c3c";
       text.innerText = `Bu sefer ${this.remotePlayerName} galip geldi!`;
     }
@@ -1507,16 +1504,16 @@ class OnlineManager {
     const scoreEl = document.getElementById('online-result-score');
 
     const successRate = Math.round((score.goals / Math.max(1, score.attempts)) * 100);
-    title.innerText = "🤝 EFSANE İKİLİ! HÜCUM TAMAMLANDI!";
+    title.innerText = " başarı İKİLİ! HÜCUM TAMAMLANDI!";
     title.style.color = "#00ff88";
     if (scoreEl) scoreEl.innerText = `${score.goals} / ${score.attempts} GOL`;
 
     if (successRate >= 75) {
-      text.innerText = `⭐⭐⭐ MÜTHİŞ UYUM! %${successRate} başarı oranıyla dünya çapında bir hücum tandemi oldunuz! Bot kaleciyi çaresiz bıraktınız!`;
+      text.innerText = ` MÜTHİŞ UYUM! %${successRate} başarı oranıyla dünya çapında bir hücum tandemi oldunuz! Bot kaleciyi çaresiz bıraktınız!`;
     } else if (successRate >= 45) {
-      text.innerText = `⭐⭐ HARİKA PERFORMANS! %${successRate} başarı oranıyla harika organizasyonlar yaptınız!`;
+      text.innerText = ` HARİKA PERFORMANS! %${successRate} başarı oranıyla harika organizasyonlar yaptınız!`;
     } else {
-      text.innerText = `⭐ İYİ MÜCADELE! %${successRate} başarı oranı. Bir dahaki sefere daha keskin vuruşlarla 90'ı avlayın!`;
+      text.innerText = ` İYİ MÜCADELE! %${successRate} başarı oranı. Bir dahaki sefere daha keskin vuruşlarla 90'ı avlayın!`;
     }
 
     if (window.uiManager && score.goals > 0) window.uiManager.launchConfetti();
@@ -1560,7 +1557,7 @@ class OnlineManager {
     const modeTitle = ONLINE_MODES[this.gameMode].label;
 
     if (this.game) {
-      this.game.showGoalBanner("🎮 MOD: " + modeTitle);
+      this.game.showGoalBanner(" MOD: " + modeTitle);
       this.setupCurrentRound();
     }
   }
@@ -1577,7 +1574,7 @@ class OnlineManager {
     btnToggle.style.display = 'inline-flex';
     const nextMode = (ONLINE_MODES[this.gameMode] || ONLINE_MODES.coop).next;
     const nextMeta = ONLINE_MODES[nextMode];
-    btnToggle.innerHTML = `🔄 MODU DEĞİŞTİR: ${nextMeta.shortTitle.toUpperCase()}`;
+    btnToggle.innerHTML = ` MODU DEĞİŞTİR: ${nextMeta.shortTitle.toUpperCase()}`;
     btnToggle.title = `Tıkla ve ${nextMeta.label} Moduna Geç`;
     btnToggle.className = `hud-btn online-mode-toggle-btn ${this.gameMode === 'coop' ? 'coop-active' : 'duel-active'}`;
   }
@@ -1631,8 +1628,8 @@ class OnlineManager {
     if (copyBtn) {
       copyBtn.onclick = () => {
         navigator.clipboard.writeText(shareUrl).then(() => {
-          copyBtn.innerText = "✅ LİNK KOPYALANDI!";
-          setTimeout(() => { copyBtn.innerText = "📋 ODA LİNKİNİ KOPYALA"; }, 2000);
+          copyBtn.innerText = " LİNK KOPYALANDI!";
+          setTimeout(() => { copyBtn.innerText = " ODA LİNKİNİ KOPYALA"; }, 2000);
         }).catch(() => {
           copyBtn.innerText = `KOD: ${code}`;
         });

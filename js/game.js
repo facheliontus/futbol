@@ -38,7 +38,7 @@ class Game {
     this.coopActionMode = 'pass'; // 'pass' (yönlü pas) veya 'shoot' (kaleye şut)
     this.hasBallPossession = false;
 
-    // 360 Serbest Kamera ve Çalım (FIFA / PES Tarzı)
+    // 360 Serbest Kamera ve Çalım (oyun / futbol serisi Tarzı)
     this.cameraYaw = 0; // Yatay kamera açısı
     this.cameraPitch = 0.22; // Dikey açı
     this.cameraDistance = 6.8;
@@ -65,10 +65,12 @@ class Game {
     // Zaman ve Döngü
     this.lastTime = performance.now();
     this.timeScale = 1.0; // Slow-motion efekti için
+    this._rafId = 0;
+    this.renderScale = this.getRenderScale();
 
     // Vuruş Ayağı, Şut Tipi ve Dinamik Kamera Modu
     this.currentFoot = 'R'; // 'R' (Sağ Ayak), 'L' (Sol Ayak)
-    this.shotType = 'curve'; // 'curve' (İç Ayak / Plase), 'power' (Sert Üst / Füze), 'trivela' (Trivela 🌪️ Dış Ayak)
+    this.shotType = 'curve'; // 'curve' (İç Ayak / Plase), 'power' (Sert Üst / Sert vuruş), 'trivela' (Trivela  Dış Ayak)
     this.cameraMode = 'behind'; // 'behind' (Omuz Üstü Pro), 'broadcast' (TV Yayın), 'trivela_cam' (Trivela Takip), 'action' (Saha İçi)
 
     // Nişan Alma Eğrisi Çizgisi ve 3D Hedef Nişangahı
@@ -88,6 +90,7 @@ class Game {
     this.tournamentStageTitle = '';
 
     this.initThree();
+    this.applyGraphicsQuality(localStorage.getItem('fc_graphics_quality') || (this.isMobileDevice ? 'medium' : 'high'));
     this.initInputs();
   }
 
@@ -106,9 +109,10 @@ class Game {
     // 3. Renderer (Canlı sRGB Renk Çıkışı + Keskin DPR)
     this.renderer = new THREE.WebGLRenderer({ antialias: !this.isMobileDevice, powerPreference: 'high-performance' });
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.2 : 1.5));
+    this.renderer.setPixelRatio(this.renderScale);
     // Mobil GPU'larda gölge haritası pahalıdır; topun zemin gölgesi açık kalır.
-    this.renderer.shadowMap.enabled = !this.isMobileDevice;
+    const quality = localStorage.getItem('fc_graphics_quality') || (this.isMobileDevice ? 'medium' : 'high');
+    this.renderer.shadowMap.enabled = quality === 'high';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
@@ -187,6 +191,7 @@ class Game {
 
     // Resize Dinleyicisi
     window.addEventListener('resize', () => this.onResize());
+    document.addEventListener('visibilitychange', () => { this.handleVisibilityChange(); if (document.hidden) { if (window.gameSound) window.gameSound.pauseForBackground(true); if (window.uiManager) window.uiManager.pauseForBackground(); } });
 
     // Animasyon Döngüsünü Başlat
     this.animate();
@@ -231,7 +236,7 @@ class Game {
       this.camera.lookAt(0, 1.25, 0);
     } else {
       // Omuz Üstü Pro Kamera (Varsayılan - Seçilen vuruş ayağının arkasından hedefi tam gösterir)
-      this.camera.position.set(bPos.x + normX * 4.2 + shoulderOffset, bPos.y + 1.85, bPos.z + normZ * 4.2);
+      this.camera.position.set(bPos.x + normX * 7.2 + shoulderOffset * 1.3, bPos.y + 2.8, bPos.z + normZ * 7.2);
       this.camera.lookAt(0, 1.2, 0);
     }
 
@@ -269,7 +274,7 @@ class Game {
       this.camera.lookAt(bPos.x, Math.max(1.0, bPos.y), 0);
     } else {
       const a = 1 - Math.exp(-6.2 * safeDt);
-      targetVec.set(bPos.x * 0.4, bPos.y + 2.4, bPos.z + 4.6);
+      targetVec.set(bPos.x * 0.4, bPos.y + 3.1, bPos.z + 7.4);
       this.camera.position.lerp(targetVec, a);
       this.camera.lookAt(bPos.x, Math.max(1.0, bPos.y), 0);
     }
@@ -296,7 +301,7 @@ class Game {
       return preferred;
     }
 
-    // Sert / Füze vuruşu: Hedef yönüne ya da falso yönüne göre doğal ayak
+    // Sert / Sert vuruş vuruşu: Hedef yönüne ya da falso yönüne göre doğal ayak
     if (f < -0.05) return 'R';
     if (f > 0.05) return 'L';
     if (Math.abs(dx) > 15) return dx <= 0 ? 'R' : 'L';
@@ -316,7 +321,7 @@ class Game {
     return this.currentFoot;
   }
 
-  // ŞUT TİPİ DEĞİŞTİR (Plase / Füze / Trivela)
+  // ŞUT TİPİ DEĞİŞTİR (Plase / Sert vuruş / Trivela)
   toggleShotType() {
     if (this.shotType === 'curve') {
       this.shotType = 'power';
@@ -372,15 +377,15 @@ class Game {
     const shotBtn = document.getElementById('btn-toggle-shottype');
     if (shotBtn) {
       if (this.shotType === 'trivela') {
-        shotBtn.innerHTML = '🌪️ VURUŞ: TRİVELA (G)';
+        shotBtn.innerHTML = ' VURUŞ: TRİVELA (G)';
         shotBtn.style.borderColor = '#00ff88';
         shotBtn.style.color = '#00ff88';
       } else if (this.shotType === 'power') {
-        shotBtn.innerHTML = '⚡ VURUŞ: FÜZE / SERT (G)';
+        shotBtn.innerHTML = ' VURUŞ: Sert vuruş / SERT (G)';
         shotBtn.style.borderColor = '#ff3366';
         shotBtn.style.color = '#ff3366';
       } else {
-        shotBtn.innerHTML = '🎯 VURUŞ: PLASE (G)';
+        shotBtn.innerHTML = ' VURUŞ: PLASE (G)';
         shotBtn.style.borderColor = '#00f2fe';
         shotBtn.style.color = '#00f2fe';
       }
@@ -392,7 +397,7 @@ class Game {
       if (this.cameraMode === 'broadcast') camName = 'TV YAYIN (C)';
       else if (this.cameraMode === 'trivela_cam') camName = 'TRİVELA CAM (C)';
       else if (this.cameraMode === 'action') camName = 'AKSİYON (C)';
-      camBtn.innerHTML = `🎥 ${camName}`;
+      camBtn.innerHTML = ` ${camName}`;
     }
 
     // Cüzdan Bakiyesi Güncelle
@@ -437,9 +442,9 @@ class Game {
     const match = this.career.currentMatch;
     if (match) {
       const hTeamEl = document.getElementById('hud-team-home');
-      if (hTeamEl) hTeamEl.innerText = match.homeTeam.toUpperCase();
+      if (hTeamEl) hTeamEl.innerText = String(match.homeTeam).replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).map(part => part[0]).join('').toLocaleUpperCase('tr-TR').slice(0,3).padEnd(3,'X');
       const aTeamEl = document.getElementById('hud-team-away');
-      if (aTeamEl) aTeamEl.innerText = match.awayTeam.toUpperCase();
+      if (aTeamEl) aTeamEl.innerText = String(match.awayTeam).replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).map(part => part[0]).join('').toLocaleUpperCase('tr-TR').slice(0,3).padEnd(3,'X');
       const scoreEl = document.getElementById('hud-score-display');
       if (scoreEl) scoreEl.innerText = `${match.matchScoreHome} - ${match.matchScoreAway}`;
     }
@@ -535,7 +540,7 @@ class Game {
       this.hasBallPossession = !isSpectator;
       this.setCameraBehindBall();
       if (isSpectator) {
-        this.showGoalBanner(`👀 ${kickerName} FRİKİK KULLANIYOR...`);
+        this.showGoalBanner(` ${kickerName} FRİKİK KULLANIYOR...`);
       }
 
       if (this.gkReticleGroup) {
@@ -620,8 +625,8 @@ class Game {
       this.ball.reset(new THREE.Vector3(passerPos.x, this.ball.radius, passerPos.z));
       this.hasBallPossession = true;
       this.showGoalBanner(scen.isFreeKick
-        ? `🎯 FRİKİK (${myName})! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE] KULLAN!`
-        : `⚽ TOP SENDE (${myName})! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE]!`
+        ? ` FRİKİK (${myName})! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE] KULLAN!`
+        : ` TOP SENDE (${myName})! FARE İLE YÖN VERİP PAS AT veya [WASD + SPACE]!`
       );
     } else {
       // Şutör sensin: kicker senin karakterin (shooterPos), teammate pasör arkadaşın (passerPos)
@@ -629,7 +634,7 @@ class Game {
       this.playerModels.createTeammate(passerPos, myColor, 10, `${partnerName} (PASÖR)`);
       this.ball.reset(new THREE.Vector3(passerPos.x, this.ball.radius, passerPos.z));
       this.hasBallPossession = false;
-      this.showGoalBanner(`🏃 ${partnerName.toUpperCase()} PAS HAZIRLIYOR! WASD İLE CEZA SAHASINDA BOŞA KAÇ!`);
+      this.showGoalBanner(` ${partnerName.toUpperCase()} PAS HAZIRLIYOR! WASD İLE CEZA SAHASINDA BOŞA KAÇ!`);
     }
 
     // Rakip AI Defans Oyuncuları (Frikikse 9.15m geride bekler, üstüne gelmez!)
@@ -700,7 +705,7 @@ class Game {
       });
     });
 
-    this.showGoalBanner("💥 PAS GELDİ! WASD İLE TOPA GİT VE FAREYLE ŞUT ÇEK!");
+    this.showGoalBanner(" PAS GELDİ! WASD İLE TOPA GİT VE FAREYLE ŞUT ÇEK!");
   }
 
   // PAS YERİNE ULAŞTIĞINDA
@@ -711,9 +716,9 @@ class Game {
     const kickCheck = this.isBallInKickRange();
     if (kickCheck.canKick) {
       this.hasBallPossession = true;
-      this.showGoalBanner("💥 TOP AYAKTA! FAREYLE KALEYE ÇEKİP ŞUTU VUR!");
+      this.showGoalBanner(" TOP AYAKTA! FAREYLE KALEYE ÇEKİP ŞUTU VUR!");
     } else {
-      this.showGoalBanner("🏃 TOP BOŞTA! WASD İLE TOPA KOŞ VE ŞUT ÇEK!");
+      this.showGoalBanner(" TOP BOŞTA! WASD İLE TOPA KOŞ VE ŞUT ÇEK!");
     }
   }
 
@@ -721,7 +726,7 @@ class Game {
   triggerCoopShot(dirX, dirY, power, curl) {
     const kickCheck = this.isBallInKickRange();
     if (!kickCheck.canKick) {
-      this.showGoalBanner("⚠️ TOP AYAKTA DEĞİL! (" + Math.round(kickCheck.dist) + "m Uzakta - WASD ile Koş)");
+      this.showGoalBanner(" TOP AYAKTA DEĞİL! (" + Math.round(kickCheck.dist) + "m Uzakta - WASD ile Koş)");
       return;
     }
 
@@ -902,8 +907,8 @@ class Game {
     this.clearAimLine();
     this.showGoalBanner(
       this.coopActionMode === 'pass'
-        ? "🎯 YÖNLÜ PAS MODU! Fareyle yön verip bırak (veya Space)"
-        : "⚽ KALEYE ŞUT MODU! Fareyle kaleye nişan alıp bırak"
+        ? " YÖNLÜ PAS MODU! Fareyle yön verip bırak (veya Space)"
+        : " KALEYE ŞUT MODU! Fareyle kaleye nişan alıp bırak"
     );
   }
 
@@ -916,11 +921,11 @@ class Game {
     }
     btn.classList.remove('hidden');
     if (this.coopActionMode === 'pass') {
-      btn.innerHTML = '🎯 MOD: YÖNLÜ PAS (P)';
+      btn.innerHTML = ' MOD: YÖNLÜ PAS (P)';
       btn.classList.add('pass-mode');
       btn.classList.remove('shoot-mode');
     } else {
-      btn.innerHTML = '⚽ MOD: KALEYE ŞUT (P)';
+      btn.innerHTML = ' MOD: KALEYE ŞUT (P)';
       btn.classList.add('shoot-mode');
       btn.classList.remove('pass-mode');
     }
@@ -1031,7 +1036,7 @@ class Game {
 
     const kickCheck = this.isBallInKickRange();
     if (!kickCheck.canKick) {
-      this.showGoalBanner("⚠️ TOP AYAKTA DEĞİL! Pas atamazsın, önce topa doğru koş (WASD)");
+      this.showGoalBanner(" TOP AYAKTA DEĞİL! Pas atamazsın, önce topa doğru koş (WASD)");
       return;
     }
 
@@ -1076,7 +1081,7 @@ class Game {
           }
         }
       }
-      this.showGoalBanner("🎯 YÖNLÜ PAS ATILDI!");
+      this.showGoalBanner(" YÖNLÜ PAS ATILDI!");
     } else if (this.playerModels && this.playerModels.teammate) {
       targetPos = this.playerModels.teammate.group.position.clone();
       targetPos.y = 0.22;
@@ -1084,7 +1089,7 @@ class Game {
       const forwardZ = Math.cos(this.playerModels.teammate.group.rotation.y);
       targetPos.x = THREE.MathUtils.clamp(targetPos.x + forwardX * 1.4, -24, 24);
       targetPos.z = THREE.MathUtils.clamp(targetPos.z + forwardZ * 1.4, 2.5, 38);
-      this.showGoalBanner("🎯 ADRESE TESLİM PAS ATILDI!");
+      this.showGoalBanner(" ADRESE TESLİM PAS ATILDI!");
     }
 
     const dist = Math.hypot(targetPos.x - pPos.x, targetPos.z - pPos.z);
@@ -1115,7 +1120,7 @@ class Game {
       const normStrafe = strafeInput / len;
       const normForward = forwardInput / len;
 
-      // Kameranın baktığı açıya (cameraYaw) göre yön hesaplama (FIFA / PES Tarzı 3D Kontrol)
+      // Kameranın baktığı açıya (cameraYaw) göre yön hesaplama (oyun / futbol serisi Tarzı 3D Kontrol)
       const camYaw = this.cameraYaw || 0;
       const camForwardX = -Math.sin(camYaw);
       const camForwardZ = -Math.cos(camYaw);
@@ -1171,7 +1176,7 @@ class Game {
           this.coopState = 'ready_to_shoot';
           this.coopActionMode = 'shoot';
           this.updateCoopActionModeUI();
-          this.showGoalBanner("⚽ TOP AYAKTA! FAREYLE KALEYE ŞUT ÇEK veya [WASD + SPACE] PAS AT!");
+          this.showGoalBanner(" TOP AYAKTA! FAREYLE KALEYE ŞUT ÇEK veya [WASD + SPACE] PAS AT!");
         }
       }
     }
@@ -1249,7 +1254,7 @@ class Game {
     const kicker = this.playerModels.kicker;
     const pGroup = kicker.group;
 
-    this.showGoalBanner("⚡ BİLEK ÇALIMI! (Step-Over Feint)");
+    this.showGoalBanner(" BİLEK ÇALIMI! (Step-Over Feint)");
 
     const forwardX = Math.sin(pGroup.rotation.y);
     const forwardZ = Math.cos(pGroup.rotation.y);
@@ -1420,7 +1425,7 @@ class Game {
       // Co-op modunda faul sekansı oyunu bozmasın; sadece topu açığa çel
       if (this.isCoopMatch) {
         this.hasBallPossession = false;
-        this.showGoalBanner("⚠️ DEFANS ARAYA GİRDİ! TOP BOŞTA!");
+        this.showGoalBanner(" DEFANS ARAYA GİRDİ! TOP BOŞTA!");
         const tackleDirX = (Math.random() - 0.5) * 4;
         const tackleDirZ = 3.5 + Math.random() * 3;
         this.ball.velocity.set(tackleDirX, 1.2, tackleDirZ);
@@ -1435,7 +1440,7 @@ class Game {
       } else {
         // Temiz Müdahale: Topu kapar
         this.hasBallPossession = false;
-        this.showGoalBanner("⚠️ DEFANS TOPA DOKUNDU! TOP BOŞTA! (Hemen Kap veya Şut Çek!)");
+        this.showGoalBanner(" DEFANS TOPA DOKUNDU! TOP BOŞTA! (Hemen Kap veya Şut Çek!)");
 
         const tackleDirX = (Math.random() - 0.5) * 5;
         const tackleDirZ = 5 + Math.random() * 5;
@@ -1531,7 +1536,7 @@ class Game {
       cctx.font = 'bold 26px "Segoe UI", sans-serif';
       cctx.textAlign = 'center';
       cctx.textBaseline = 'middle';
-      cctx.fillText("🟨 SARI KART & FAUL!", 128, 32);
+      cctx.fillText(" SARI KART & FAUL!", 128, 32);
       def.labelSprite.material.map = new THREE.CanvasTexture(cardCanvas);
       def.labelSprite.material.needsUpdate = true;
     }
@@ -1540,10 +1545,10 @@ class Game {
     const isInsideBox = (foulSpot.z <= 16.5 && Math.abs(foulSpot.x) <= 11);
 
     if (isInsideBox) {
-      this.showGoalBanner("🚨 PENALTI! HAKEM BEYAZ NOKTAYI GÖSTERDİ!");
+      this.showGoalBanner(" PENALTI! HAKEM BEYAZ NOKTAYI GÖSTERDİ!");
     } else {
       const distToGoal = Math.round(foulSpot.z);
-      this.showGoalBanner(`🟨 DÜÜÜÜT! FAUL! Hakem Sarı Kartı Çıkardı! (${distToGoal}m Tehlikeli Serbest Vuruş)`);
+      this.showGoalBanner(` DÜÜÜÜT! FAUL! Hakem Sarı Kartı Çıkardı! (${distToGoal}m Tehlikeli Serbest Vuruş)`);
     }
 
     // Slow-motion sinematik an
@@ -1567,7 +1572,7 @@ class Game {
         pGroup.position.set(0, 0.11, 13.5);
         pGroup.rotation.y = Math.PI;
         this.setCameraBehindBall();
-        this.showGoalBanner("⚽ PENALTI KULLANILIYOR! Köşeye sert vur!");
+        this.showGoalBanner(" PENALTI KULLANILIYOR! Köşeye sert vur!");
       } else {
         // Serbest vuruş noktasına topu koy
         const freeKickBallPos = new THREE.Vector3(foulSpot.x, this.ball.radius, foulSpot.z);
@@ -1588,12 +1593,12 @@ class Game {
         this.camera.position.set(freeKickBallPos.x, freeKickBallPos.y + 1.8, freeKickBallPos.z + 4.5);
         this.camera.lookAt(0, 1.2, 0);
 
-        this.showGoalBanner("🎯 SERBEST VURUŞ! Barajın üstünden kalenin 90'ına falsola!");
+        this.showGoalBanner(" SERBEST VURUŞ! Barajın üstünden kalenin 90'ına falsola!");
       }
 
       const hintEl = document.getElementById('hud-control-hint');
       if (hintEl) {
-        hintEl.innerHTML = `🎯 <b>SERBEST VURUŞ:</b> Fareyle sol tık basılı tutup çekerek nişan al, bırak! | [Q / E / Tekerlek] Falso Ver`;
+        hintEl.innerHTML = ` <b>SERBEST VURUŞ:</b> Fareyle sol tık basılı tutup çekerek nişan al, bırak! | [Q / E / Tekerlek] Falso Ver`;
       }
 
       this.hasBallPossession = false;
@@ -1638,7 +1643,7 @@ class Game {
       // Top ayağımızda değilse şut/pas çekmeye izin verme
       const kickCheck = this.isBallInKickRange();
       if (!kickCheck.canKick) {
-        this.showGoalBanner("⚠️ TOP AYAKTA DEĞİL! Önce topa yaklaş (WASD)");
+        this.showGoalBanner(" TOP AYAKTA DEĞİL! Önce topa yaklaş (WASD)");
         return;
       }
 
@@ -1671,8 +1676,9 @@ class Game {
       }
 
       if (this.isAiming) {
-        this.aimCurrent.x = e.clientX;
-        this.aimCurrent.y = e.clientY;
+        const sensitivity = this.getAimSensitivity();
+        this.aimCurrent.x = this.aimStart.x + (e.clientX - this.aimStart.x) * sensitivity;
+        this.aimCurrent.y = this.aimStart.y + (e.clientY - this.aimStart.y) * sensitivity;
         this.updateAimTrajectory();
         this.lastMouseX = e.clientX;
         this.lastMouseY = e.clientY;
@@ -1722,7 +1728,7 @@ class Game {
       if (this.isCoopMatch) {
         if (this.coopActionMode === 'pass') {
           const pass = this.computePassParams(dx, dy);
-          this.showGoalBanner("🎯 YÖNLÜ PAS ATILDI!");
+          this.showGoalBanner(" YÖNLÜ PAS ATILDI!");
           this.triggerCoopPass(pass.targetPos, pass.flightDuration, pass.arcHeight, pass.curl);
           return;
         }
@@ -1775,7 +1781,7 @@ class Game {
         this.keys[e.code] = true;
       }
 
-      // 🧤 İNSAN KALECİ KLAVYE HAMLELERİ (A: Sol Alt | D: Sağ Alt | A+Space: Sol Üst | D+Space: Sağ Üst | Space: Zıpla | S: Yere Kapan)
+      //  İNSAN KALECİ KLAVYE HAMLELERİ (A: Sol Alt | D: Sağ Alt | A+Space: Sol Üst | D+Space: Sağ Üst | Space: Zıpla | S: Yere Kapan)
       if (this.isHumanGoalkeeper()) {
         const isSpaceDown = this.keys.Space || e.code === 'Space';
         const isD = (e.code === 'KeyD' || e.code === 'ArrowRight');
@@ -1802,7 +1808,7 @@ class Game {
             if (window.onlineManager && window.onlineManager.isOnlineMatch) {
               window.onlineManager.sendGoalkeeperMove(0, 0.5, false);
             }
-            this.showGoalBanner("🧤 KALECİ ORTAYA DÖNÜYOR!");
+            this.showGoalBanner(" KALECİ ORTAYA DÖNÜYOR!");
             return;
           }
           if (isSpaceDown) {
@@ -1881,10 +1887,10 @@ class Game {
     }, { passive: true });
 
     // Falso Arayüz Butonları Bağlantısı
-    const fLeft = document.getElementById('btn-falso-left');
-    if (fLeft) fLeft.addEventListener('click', () => this.adjustFalso(-0.3));
-    const fRight = document.getElementById('btn-falso-right');
-    if (fRight) fRight.addEventListener('click', () => this.adjustFalso(0.3));
+    const falsoSlider = document.getElementById('falso-slider');
+    if (falsoSlider) falsoSlider.addEventListener('input', () => this.setFalso(Number(falsoSlider.value) / 100 * 1.2));
+    const falsoMeter = document.getElementById('falso-meter');
+    if (falsoMeter) { let lastTap = 0; falsoMeter.addEventListener('click', (event) => { if (event.target !== falsoSlider) return; const now = Date.now(); if (now - lastTap < 360) { this.setFalso(0); falsoSlider.value = '0'; } lastTap = now; }); }
     const fReset = document.getElementById('btn-falso-reset');
     if (fReset) fReset.addEventListener('click', () => this.setFalso(0));
 
@@ -1912,13 +1918,13 @@ class Game {
     window.addEventListener('gamepadconnected', (e) => {
       this.hasGamepad = true;
       this.activeGamepadIndex = e.gamepad.index;
-      this.showGoalBanner(`🎮 OYUN KOLU BAĞLANDI: ${e.gamepad.id.split('(')[0]}`);
+      this.showGoalBanner(` OYUN KOLU BAĞLANDI: ${e.gamepad.id.split('(')[0]}`);
       this.updateControlHint();
     });
 
     window.addEventListener('gamepaddisconnected', () => {
       this.hasGamepad = false;
-      this.showGoalBanner("🎮 OYUN KOLU BAĞLANTISI KESİLDİ");
+      this.showGoalBanner(" OYUN KOLU BAĞLANTISI KESİLDİ");
       this.updateControlHint();
     });
   }
@@ -1928,8 +1934,18 @@ class Game {
     this.setFalso(this.currentFalso + delta);
   }
 
+  getAimSensitivity() {
+    try { const settings = JSON.parse(localStorage.getItem('fc_settings') || '{}'); return Math.max(0.5, Math.min(1.5, Number(settings.sensitivity || 100) / 100)); } catch (e) { return 1; }
+  }
+
+  vibrate(pattern = 20) {
+    try { const settings = JSON.parse(localStorage.getItem('fc_settings') || '{}'); if (settings.vibration !== false && navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+  }
+
   setFalso(val) {
     this.currentFalso = THREE.MathUtils.clamp(Math.round(val * 10) / 10, -1.2, 1.2);
+    const slider = document.getElementById('falso-slider');
+    if (slider) slider.value = String(Math.round(this.currentFalso / 1.2 * 100));
     this.syncAutoFoot();
     this.updateHUDControls();
     this.updateFalsoDisplay();
@@ -1947,26 +1963,26 @@ class Game {
 
     if (isTrivela) {
       const effF = Math.abs(f) >= 0.05 ? f : (autoFoot === 'R' ? 0.65 : -0.65);
-      const footLabel = (autoFoot === 'R') ? 'SAĞ DIŞ (TRİVELA) [QUARESMA]' : 'SOL DIŞ (TRİVELA) [MODRIC]';
-      textEl.innerText = `🌪️ ${footLabel} (%${Math.round(Math.abs(effF) * 100)})`;
-      textEl.style.color = "#00ff88";
-      textEl.style.textShadow = "0 0 12px rgba(0, 255, 136, 0.85)";
+      const footLabel = (autoFoot === 'R') ? 'SAĞ DIŞ VURUŞ' : 'SOL DIŞ VURUŞ';
+      textEl.innerText = ` ${footLabel} (%${Math.round(Math.abs(effF) * 100)})`;
+      textEl.style.color = "#57b8a5";
+      textEl.style.textShadow = "none";
     } else if (this.shotType === 'power') {
       const pct = Math.abs(f) >= 0.05 ? ` · %${Math.round(Math.abs(f) * 100)} KAVİS` : ' (DÜZ MERKEZ)';
-      textEl.innerText = `⚡ SERT ÜST VURUŞ / FÜZE${pct}`;
-      textEl.style.color = "#ff3366";
-      textEl.style.textShadow = "0 0 12px rgba(255, 51, 102, 0.85)";
+      textEl.innerText = `SERT VURUŞ${pct}`;
+      textEl.style.color = "#57b8a5";
+      textEl.style.textShadow = "none";
     } else if (Math.abs(f) < 0.05) {
-      textEl.innerText = "🎯 PLASE VURUŞ (DÜZ / FALSO YOK)";
+      textEl.innerText = "PLASE · DÜZ VURUŞ";
       textEl.style.color = "#cbd5e1";
       textEl.style.textShadow = "none";
     } else if (f < 0) {
-      textEl.innerText = `⟲ SAĞ İÇ PLASE → SOLA KAVİS (%${Math.round(Math.abs(f) * 100)}) [BECKHAM]`;
-      textEl.style.color = "#00f2fe";
+      textEl.innerText = `Sola · %${Math.round(Math.abs(f) * 100)}`;
+      textEl.style.color = "#57b8a5";
       textEl.style.textShadow = "none";
     } else {
-      textEl.innerText = `SOL İÇ PLASE → SAĞA KAVİS (%${Math.round(f * 100)}) [MESSI] ⟳`;
-      textEl.style.color = "#f1c40f";
+      textEl.innerText = `Sağa · %${Math.round(f * 100)}`;
+      textEl.style.color = "#57b8a5";
       textEl.style.textShadow = "none";
     }
   }
@@ -1982,9 +1998,15 @@ class Game {
 
   // OYUNCU ŞUTUNU HESAPLA VE ÇEK
   executePlayerShot(dx, dy) {
+    if (window.uiManager && window.uiManager.isTutorial && window.uiManager.tutorialStep === 1) return;
+    this.vibrate(18);
+    const shots = Number(localStorage.getItem('fc_hint_shots') || 0) + 1;
+    localStorage.setItem('fc_hint_shots', String(shots));
+    const hint = document.getElementById('hud-control-hint');
+    if (hint && shots > 3) hint.classList.add('hint-dismissed');
     const kickCheck = this.isBallInKickRange();
     if (!kickCheck.canKick) {
-      this.showGoalBanner("⚠️ TOP AYAKTA DEĞİL! (" + Math.round(kickCheck.dist) + "m Uzakta - WASD ile Koş)");
+      this.showGoalBanner(" TOP AYAKTA DEĞİL! (" + Math.round(kickCheck.dist) + "m Uzakta - WASD ile Koş)");
       return;
     }
 
@@ -2118,13 +2140,13 @@ class Game {
     if (window.gameSound) window.gameSound.playSave();
 
     // 5. Görsel bildirim bannerı
-    let bannerMsg = "🧤 KALECİ HAMLESİ!";
-    if (diveType === 'dive_high_right') bannerMsg = "🧤 [D + SPACE] SAĞ ÜSTE 90'A UÇTUN!";
-    else if (diveType === 'dive_low_right') bannerMsg = "🧤 [D] SAĞ ALTA YERE ATLADIN!";
-    else if (diveType === 'dive_high_left') bannerMsg = "🧤 [A + SPACE] SOL ÜSTE 90'A UÇTUN!";
-    else if (diveType === 'dive_low_left') bannerMsg = "🧤 [A] SOL ALTA YERE ATLADIN!";
-    else if (diveType === 'dive_high_center') bannerMsg = "🧤 [SPACE] ORTAYA YÜKSELDİN!";
-    else if (diveType === 'dive_low_center') bannerMsg = "🧤 [S] YERE KAPANIP KAPATTIN!";
+    let bannerMsg = " KALECİ HAMLESİ!";
+    if (diveType === 'dive_high_right') bannerMsg = " [D + SPACE] SAĞ ÜSTE 90'A UÇTUN!";
+    else if (diveType === 'dive_low_right') bannerMsg = " [D] SAĞ ALTA YERE ATLADIN!";
+    else if (diveType === 'dive_high_left') bannerMsg = " [A + SPACE] SOL ÜSTE 90'A UÇTUN!";
+    else if (diveType === 'dive_low_left') bannerMsg = " [A] SOL ALTA YERE ATLADIN!";
+    else if (diveType === 'dive_high_center') bannerMsg = " [SPACE] ORTAYA YÜKSELDİN!";
+    else if (diveType === 'dive_low_center') bannerMsg = " [S] YERE KAPANIP KAPATTIN!";
     this.showGoalBanner(bannerMsg);
   }
 
@@ -2249,6 +2271,7 @@ class Game {
 
   // GOL OLDUĞUNDA
   onGoalScored() {
+    this.vibrate([30, 25, 70]);
     clearTimeout(this.shotSafetyTimer);
     this.timeScale = 0.45; // Çatala girdiğinde slow-mo
 
@@ -2273,7 +2296,8 @@ class Game {
       this.showGoalBanner("GOL YEDİN! RAKİP 90'A ASTI!");
     } else {
       // Forvetsek gol attık!
-      this.showGoalBanner("GOOOOOL! HARİKA VURUŞ!");
+      this.showGoalBanner("Gol!");
+      if (window.uiManager && window.uiManager.isTutorial) { window.uiManager.completeTutorial(); return; }
       if (window.uiManager && window.uiManager.launchConfetti) {
         window.uiManager.launchConfetti();
       }
@@ -2312,7 +2336,7 @@ class Game {
       const oppGoal = this.career.triggerOpponentGoalCheck();
       if (oppGoal) {
         setTimeout(() => {
-          this.showGoalBanner(`⚠️ ${oppGoal.rival.toUpperCase()} GOLÜ ATTI! [${oppGoal.homeScore} - ${oppGoal.awayScore}]`);
+          this.showGoalBanner(` ${oppGoal.rival.toUpperCase()} GOLÜ ATTI! [${oppGoal.homeScore} - ${oppGoal.awayScore}]`);
           const scoreEl = document.getElementById('hud-score-display');
           if (scoreEl) scoreEl.innerText = `${oppGoal.homeScore} - ${oppGoal.awayScore}`;
         }, 900);
@@ -2373,7 +2397,7 @@ class Game {
       const oppGoal = this.career.triggerOpponentGoalCheck();
       if (oppGoal) {
         setTimeout(() => {
-          this.showGoalBanner(`⚠️ ${oppGoal.rival.toUpperCase()} KONTRA ATAKTA GOL ATTI! [${oppGoal.homeScore} - ${oppGoal.awayScore}]`);
+          this.showGoalBanner(` ${oppGoal.rival.toUpperCase()} KONTRA ATAKTA GOL ATTI! [${oppGoal.homeScore} - ${oppGoal.awayScore}]`);
           const scoreEl = document.getElementById('hud-score-display');
           if (scoreEl) scoreEl.innerText = `${oppGoal.homeScore} - ${oppGoal.awayScore}`;
         }, 900);
@@ -2440,7 +2464,7 @@ class Game {
     this.isTournamentMatch = true;
     this.tournamentStageTitle = stageTitle;
     const tourn = this.career.getTournamentData();
-    let userTeamName = 'Türkiye 🇹🇷';
+    let userTeamName = 'Türkiye ';
     if (tourn.type === 'international') {
       const uTeam = tourn.teams.find(t => t.isUserTeam) || tourn.teams[0];
       userTeamName = `${uTeam.name} ${uTeam.flag}`;
@@ -2469,30 +2493,30 @@ class Game {
 
     if (!this.hasGamepad && window.matchMedia('(pointer: coarse)').matches) {
       if (this.isHumanGoalkeeper()) {
-        hintEl.innerHTML = '🧤 <b>KALECİ:</b> Topun yönüne dokunarak refleks hamlesi yap; sürükleyerek kalede konum al.';
+        hintEl.innerHTML = ' <b>KALECİ:</b> Topun yönüne dokunarak refleks hamlesi yap; sürükleyerek kalede konum al.';
       } else if (this.isCoopMatch) {
-        hintEl.innerHTML = '👆 <b>HAREKET:</b> Sol alttaki yönlere basılı tut. Sağdan depar veya hızlı pas; şut için sahada sürükle.';
+        hintEl.innerHTML = ' <b>HAREKET:</b> Sol alttaki yönlere basılı tut. Sağdan depar veya hızlı pas; şut için sahada sürükle.';
       } else {
-        hintEl.innerHTML = '⚽ <b>ŞUT:</b> Sahada hedefe doğru sürükleyip bırak. Falso ve vuruş türü için alttaki düğmeleri kullan.';
+        hintEl.innerHTML = ' <b>ŞUT:</b> Sahada hedefe doğru sürükleyip bırak. Falso ve vuruş türü için alttaki düğmeleri kullan.';
       }
       return;
     }
 
     if (this.hasGamepad) {
       if (this.isHumanGoalkeeper()) {
-        hintEl.innerHTML = `🎮 <span class="gamepad-badge btn-a">A</span> Sol Alt | <span class="gamepad-badge btn-b">B</span> Sağ Alt | <span class="gamepad-badge btn-x">X</span> Refleks | 🕹️ Sol Analog Eldiven Pozisyonu`;
+        hintEl.innerHTML = ` <span class="gamepad-badge btn-a">A</span> Sol Alt | <span class="gamepad-badge btn-b">B</span> Sağ Alt | <span class="gamepad-badge btn-x">X</span> Refleks |  Sol Analog Eldiven Pozisyonu`;
       } else if (this.isCoopMatch) {
-        hintEl.innerHTML = `🎮 🕹️ Sol Analog Koş | <span class="gamepad-badge btn-a">A</span> Pas | <span class="gamepad-badge btn-x">X</span> Şut | <span class="gamepad-badge btn-b">B</span> Çalım | <span class="gamepad-badge btn-trigger">RT</span> Depar`;
+        hintEl.innerHTML = `  Sol Analog Koş | <span class="gamepad-badge btn-a">A</span> Pas | <span class="gamepad-badge btn-x">X</span> Şut | <span class="gamepad-badge btn-b">B</span> Çalım | <span class="gamepad-badge btn-trigger">RT</span> Depar`;
       } else {
-        hintEl.innerHTML = `🎮 <span class="gamepad-badge btn-x">X</span> / <span class="gamepad-badge btn-trigger">RT</span> Basılı Tut & Bırak (Şut) | 🕹️ Sol Analog Nişan | <span class="gamepad-badge btn-trigger">LB/RB</span> Falso | <span class="gamepad-badge btn-y">Y</span> Kamera`;
+        hintEl.innerHTML = ` <span class="gamepad-badge btn-x">X</span> / <span class="gamepad-badge btn-trigger">RT</span> Basılı Tut & Bırak (Şut) |  Sol Analog Nişan | <span class="gamepad-badge btn-trigger">LB/RB</span> Falso | <span class="gamepad-badge btn-y">Y</span> Kamera`;
       }
     } else {
       if (this.isHumanGoalkeeper()) {
-        hintEl.innerHTML = `🧤 <b>KALECİ:</b> <kbd>A</kbd> Sol Alt | <kbd>D</kbd> Sağ Alt | <kbd>A</kbd>+<kbd>Space</kbd> Sol Üst | <kbd>D</kbd>+<kbd>Space</kbd> Sağ Üst | <kbd>Space</kbd> Zıpla | 🖱️ Refleks`;
+        hintEl.innerHTML = ` <b>KALECİ:</b> <kbd>A</kbd> Sol Alt | <kbd>D</kbd> Sağ Alt | <kbd>A</kbd>+<kbd>Space</kbd> Sol Üst | <kbd>D</kbd>+<kbd>Space</kbd> Sağ Üst | <kbd>Space</kbd> Zıpla |  Refleks`;
       } else if (this.isCoopMatch) {
-        hintEl.innerHTML = `🏃 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Koş | 🎯 <kbd>Space</kbd>/<kbd>X</kbd> Yönlü Pas | <kbd>P</kbd> Pas/Şut Modu | 🖱️ Sol Tık Sürükle: Nişan/Pas | Sağ Tık: Kamera`;
+        hintEl.innerHTML = ` <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Koş |  <kbd>Space</kbd>/<kbd>X</kbd> Yönlü Pas | <kbd>P</kbd> Pas/Şut Modu |  Sol Tık Sürükle: Nişan/Pas | Sağ Tık: Kamera`;
       } else {
-        hintEl.innerHTML = `⚽ <b>FRİKİK / PENALTI:</b> Fareyle sol tık basılı tutup çekerek nişan al, bırak! | <kbd>G</kbd> Vuruş Tipi | <kbd>C</kbd> Kamera | <kbd>Q</kbd>/<kbd>E</kbd> Falso`;
+        hintEl.innerHTML = ` <b>FRİKİK / PENALTI:</b> Fareyle sol tık basılı tutup çekerek nişan al, bırak! | <kbd>G</kbd> Vuruş Tipi | <kbd>C</kbd> Kamera | <kbd>Q</kbd>/<kbd>E</kbd> Falso`;
       }
     }
   }
@@ -2589,7 +2613,7 @@ class Game {
   executeGamepadShot(powerRatio = 0.7) {
     const kickCheck = this.isBallInKickRange();
     if (!kickCheck.canKick) {
-      this.showGoalBanner("⚠️ TOP AYAKTA DEĞİL!");
+      this.showGoalBanner(" TOP AYAKTA DEĞİL!");
       return;
     }
 
@@ -2718,11 +2742,42 @@ class Game {
     this.height = window.innerHeight;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(this.width, this.height);
     this.isMobileDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.2 : 1.5));
-    this.renderer.shadowMap.enabled = !this.isMobileDevice;
+    this.renderScale = this.getRenderScale();
+    this.renderer.setPixelRatio(this.renderScale);
+    this.renderer.setSize(this.width, this.height);
+    this.renderer.shadowMap.enabled = (localStorage.getItem('fc_graphics_quality') || (this.isMobileDevice ? 'medium' : 'high')) === 'high';
   }
+
+  getRenderScale() {
+    const dpr = window.devicePixelRatio || 1;
+    const coarse = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768;
+    const memory = Number(navigator.deviceMemory) || 0;
+    const cores = Number(navigator.hardwareConcurrency) || 0;
+    const saveData = navigator.connection && navigator.connection.saveData;
+    const constrained = saveData || (memory > 0 && memory <= 4) || (cores > 0 && cores <= 4);
+    const quality = localStorage.getItem('fc_graphics_quality') || (coarse ? 'medium' : 'high');
+    const qualityCap = quality === 'low' ? 0.85 : quality === 'medium' ? 1.15 : 1.5;
+    const cap = Math.min(qualityCap, constrained ? 0.9 : (coarse ? 1.2 : 1.5));
+    return Math.max(0.75, Math.min(dpr, cap));
+  }
+
+  handleVisibilityChange() {
+    if (document.hidden) {
+      if (this._rafId) cancelAnimationFrame(this._rafId);
+      this._rafId = 0;
+      return;
+    }
+
+    this.lastTime = performance.now();
+    if (!this.isPaused && !this._rafId) this._rafId = requestAnimationFrame(() => this.animate());
+  }
+
+  pauseGame() { this.isPaused = true; if (this._rafId) cancelAnimationFrame(this._rafId); this._rafId = 0; if (window.gameSound) window.gameSound.pauseForBackground(true); }
+
+  resumeGame() { this.isPaused = false; if (window.gameSound) window.gameSound.pauseForBackground(false); this.lastTime = performance.now(); if (!document.hidden && !this._rafId) this._rafId = requestAnimationFrame(() => this.animate()); }
+
+  applyGraphicsQuality(quality) { if (!this.renderer) return; localStorage.setItem('fc_graphics_quality', quality); this.renderScale = this.getRenderScale(); this.renderer.setPixelRatio(this.renderScale); this.renderer.shadowMap.enabled = quality === 'high'; this.renderer.setSize(window.innerWidth, window.innerHeight); this.scene.traverse(node => { if (node.name === 'crowd-surface') { node.visible = quality !== 'low'; if (node.material) { node.material.opacity = quality === 'medium' ? 0.65 : 1; node.material.transparent = quality === 'medium'; node.material.needsUpdate = true; } } }); }
 
   updateMobileControlsVisibility() {
     const controls = document.getElementById('mobile-coop-controls');
@@ -2731,7 +2786,11 @@ class Game {
 
   // ANA RENDER DÖNGÜSÜ (60-144 FPS)
   animate() {
-    requestAnimationFrame(() => this.animate());
+    if (document.hidden || this.isPaused) {
+      this._rafId = 0;
+      return;
+    }
+    this._rafId = requestAnimationFrame(() => this.animate());
 
     const now = performance.now();
     let dt = (now - this.lastTime) / 1000;

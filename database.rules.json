@@ -1,0 +1,14 @@
+{
+  "rules": {
+    ".read": true,
+    ".write": false,
+    "leaderboard": {
+      ".read": true,
+      ".write": false
+    },
+    "rooms": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}

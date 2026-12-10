@@ -8,6 +8,13 @@ class SoundEngine {
     this.ctx = null;
     this.muted = false;
     this.initialized = false;
+    this.musicVolume = 0.7;
+    this.effectsVolume = 0.8;
+    this.effectsGain = null;
+    this.musicGain = null;
+    this.wasPlaying = false;
+    this.musicStarted = false;
+    this.musicOscillators = [];
   }
 
   init() {
@@ -15,6 +22,8 @@ class SoundEngine {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AudioContext();
+      this.effectsGain = this.ctx.createGain(); this.effectsGain.gain.value = this.effectsVolume; this.effectsGain.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = this.musicVolume; this.musicGain.connect(this.ctx.destination);
       this.initialized = true;
     } catch (e) {
       console.warn("AudioContext başlatılamadı:", e);
@@ -28,8 +37,28 @@ class SoundEngine {
     }
   }
 
+  startMusic() {
+    this.ensureContext();
+    if (!this.ctx || this.musicStarted || this.musicVolume <= 0) return;
+    this.musicStarted = true;
+    [110, 164.81, 220].forEach((frequency, index) => {
+      const oscillator = this.ctx.createOscillator();
+      const toneGain = this.ctx.createGain();
+      oscillator.type = 'sine'; oscillator.frequency.value = frequency;
+      toneGain.gain.value = index === 0 ? 0.018 : 0.008;
+      oscillator.connect(toneGain); toneGain.connect(this.musicGain);
+      oscillator.start(); this.musicOscillators.push(oscillator);
+    });
+  }
+
+  setVolumes(music, effects) { this.musicVolume = Math.max(0, Math.min(1, music)); this.effectsVolume = Math.max(0, Math.min(1, effects)); if (this.initialized) { this.musicGain.gain.value = this.muted ? 0 : this.musicVolume; this.effectsGain.gain.value = this.muted ? 0 : this.effectsVolume; if (this.musicVolume > 0 && !this.musicStarted) this.startMusic(); } }
+
+  pauseForBackground(paused) { if (!this.ctx) return; if (paused && this.ctx.state === 'running') { this.wasPlaying = true; this.ctx.suspend(); } else if (!paused && this.wasPlaying) { this.ctx.resume(); this.wasPlaying = false; } }
+
   toggleMute() {
     this.muted = !this.muted;
+    if (this.effectsGain) this.effectsGain.gain.value = this.muted ? 0 : this.effectsVolume;
+    if (this.musicGain) this.musicGain.gain.value = this.muted ? 0 : this.musicVolume;
     return this.muted;
   }
 
@@ -51,7 +80,7 @@ class SoundEngine {
     subGain.gain.setValueAtTime(0.95 * clampedPower, now);
     subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
     subOsc.connect(subGain);
-    subGain.connect(this.ctx.destination);
+    subGain.connect(this.effectsGain || this.ctx.destination);
     subOsc.start(now);
     subOsc.stop(now + 0.28);
 
@@ -64,7 +93,7 @@ class SoundEngine {
     snapGain.gain.setValueAtTime(0.8 * clampedPower, now);
     snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
     snapOsc.connect(snapGain);
-    snapGain.connect(this.ctx.destination);
+    snapGain.connect(this.effectsGain || this.ctx.destination);
     snapOsc.start(now);
     snapOsc.stop(now + 0.16);
 
@@ -90,12 +119,12 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(noiseGain);
-    noiseGain.connect(this.ctx.destination);
+    noiseGain.connect(this.effectsGain || this.ctx.destination);
 
     noise.start(now);
   }
 
-  // TRİVELA KAMÇILAMA & DÖNÜŞ SESİ (Ricardo Quaresma Dış Ayak Dilimi)
+  // TRİVELA KAMÇILAMA & DÖNÜŞ SESİ (dış ayak vuruşu Dış Ayak Dilimi)
   playTrivelaWhip(power = 1) {
     if (this.muted) return;
     this.ensureContext();
@@ -112,7 +141,7 @@ class SoundEngine {
     kickGain.gain.setValueAtTime(0.95 * Math.min(power, 1.2), now);
     kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
     kickOsc.connect(kickGain);
-    kickGain.connect(this.ctx.destination);
+    kickGain.connect(this.effectsGain || this.ctx.destination);
     kickOsc.start(now);
     kickOsc.stop(now + 0.24);
 
@@ -141,7 +170,7 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(whipGain);
-    whipGain.connect(this.ctx.destination);
+    whipGain.connect(this.effectsGain || this.ctx.destination);
     noise.start(now);
 
     // 3. Yüksek Frekanslı Burgu Harmonik Islığı (Late-Swerve Magnus Whistle)
@@ -155,12 +184,12 @@ class SoundEngine {
     spinGain.gain.linearRampToValueAtTime(0.22, now + 0.08);
     spinGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
     spinOsc.connect(spinGain);
-    spinGain.connect(this.ctx.destination);
+    spinGain.connect(this.effectsGain || this.ctx.destination);
     spinOsc.start(now + 0.02);
     spinOsc.stop(now + 0.3);
   }
 
-  // FÜZE / SERT ÜST VURUŞ SESİ (Patlama ve Derin Sub-Bass)
+  // Sert vuruş / SERT ÜST VURUŞ SESİ (Patlama ve Derin Sub-Bass)
   playPowerStrike(power = 1.2) {
     if (this.muted) return;
     this.ensureContext();
@@ -175,7 +204,7 @@ class SoundEngine {
     gain.gain.setValueAtTime(1.1, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsGain || this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.32);
 
@@ -207,7 +236,7 @@ class SoundEngine {
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.effectsGain || this.ctx.destination);
 
       osc1.start(startTime);
       osc2.start(startTime);
@@ -243,7 +272,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.effectsGain || this.ctx.destination);
 
       osc.start(now);
       osc.stop(now + 0.75);
@@ -280,7 +309,7 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsGain || this.ctx.destination);
 
     noise.start(now);
   }
@@ -319,7 +348,7 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsGain || this.ctx.destination);
 
     noise.start(now);
   }
@@ -355,7 +384,7 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsGain || this.ctx.destination);
 
     noise.start(now);
   }
@@ -378,7 +407,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsGain || this.ctx.destination);
 
     osc.start(now);
     osc.stop(now + 0.18);
@@ -402,7 +431,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsGain || this.ctx.destination);
 
     osc.start(now);
     osc.stop(now + 0.12);
@@ -442,7 +471,7 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.effectsGain || this.ctx.destination);
 
     noise.start(now);
   }
@@ -476,7 +505,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.effectsGain || this.ctx.destination);
 
       osc.start(now + n.start);
       osc.stop(now + n.start + n.dur + 0.05);

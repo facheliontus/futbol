@@ -20,13 +20,14 @@
     "multiplayer",
     "vercel"
   ],
-  "author": "Antigravity",
+  "author": "facheliontus",
   "license": "MIT",
   "devDependencies": {
     "@capacitor/cli": "^7.4.3"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
+    "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.4.3"
   },
   "overrides": {

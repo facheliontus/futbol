@@ -6,8 +6,8 @@
 class Stadium {
   constructor(scene) {
     this.scene = scene;
-    this.goalWidth = 7.32;   // Standart FIFA kale genişliği (m)
-    this.goalHeight = 2.44;  // Standart FIFA kale yüksekliği (m)
+    this.goalWidth = 7.32;   // Standart oyun kale genişliği (m)
+    this.goalHeight = 2.44;  // Standart oyun kale yüksekliği (m)
     this.goalDepth = 2.2;    // Kale derinliği (m)
     this.goalZ = 0;          // Kale çizgisi Z koordinatı
     this.netMesh = null;
@@ -396,34 +396,47 @@ class Stadium {
     });
     const fasciaMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe });
 
-    // Taraftar Kalabalığı Dokusu (Daha canlı, derinlikli ve gölgeli tribün katmanları)
+    // Tribün dokusu: satırlara oturan, takım tonlarına yakın düşük kontrastlı siluetler.
     const crowdCanvas = document.createElement('canvas');
     crowdCanvas.width = 1024;
     crowdCanvas.height = 512;
     const cctx = crowdCanvas.getContext('2d');
     const cGrad = cctx.createLinearGradient(0, 0, 0, 512);
-    cGrad.addColorStop(0, '#0b1120');
-    cGrad.addColorStop(0.5, '#131d31');
-    cGrad.addColorStop(1, '#090e1a');
+    cGrad.addColorStop(0, '#202c38');
+    cGrad.addColorStop(0.5, '#293743');
+    cGrad.addColorStop(1, '#17232f');
     cctx.fillStyle = cGrad;
     cctx.fillRect(0, 0, 1024, 512);
 
-    // Koltuk basamak sıraları
-    cctx.fillStyle = 'rgba(255,255,255,0.03)';
-    for (let row = 0; row < 512; row += 16) {
-      cctx.fillRect(0, row, 1024, 2);
-    }
+    const crowdBaseHex = (window.careerManager && window.careerManager.getCurrentClub)
+      ? window.careerManager.getCurrentClub().colors.primary : '#4d7772';
+    const crowdBase = new THREE.Color(crowdBaseHex);
+    const crowdPalette = [
+      crowdBase.clone().lerp(new THREE.Color('#d2d2c8'), 0.44),
+      crowdBase.clone().lerp(new THREE.Color('#516573'), 0.46),
+      new THREE.Color('#727f83'), new THREE.Color('#4e626b'), new THREE.Color('#8a8173')
+    ].map(color => `#${color.getHexString()}`);
 
-    const colors = ['#ef4444', '#facc15', '#38bdf8', '#f8fafc', '#22c55e', '#a855f7', '#fb923c'];
-    for (let i = 0; i < 6500; i++) {
-      const cx = Math.random() * 1024;
-      const cy = Math.random() * 512;
-      cctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
-      const size = 2.2 + Math.random() * 2.2;
-      cctx.beginPath();
-      cctx.arc(cx, cy, size, 0, Math.PI * 2);
-      cctx.fill();
+    for (let row = 0; row < 24; row++) {
+      const rowY = 12 + row * 20;
+      cctx.fillStyle = 'rgba(225,235,238,0.055)';
+      cctx.fillRect(0, rowY + 13, 1024, 2);
+      for (let seat = 0; seat < 76; seat++) {
+        const x = 4 + seat * 13.4 + (Math.random() - 0.5) * 3.5;
+        const y = rowY + (Math.random() - 0.5) * 3;
+        const color = crowdPalette[Math.floor(Math.random() * crowdPalette.length)];
+        const height = 6 + Math.random() * 2.5;
+        cctx.globalAlpha = 0.62 + Math.random() * 0.18;
+        cctx.fillStyle = color;
+        cctx.beginPath();
+        cctx.arc(x, y, 2.2 + Math.random() * 0.6, 0, Math.PI * 2);
+        cctx.fill();
+        cctx.fillRect(x - 2.8, y + 2.5, 5.6, height);
+        cctx.fillStyle = 'rgba(10,18,27,0.28)';
+        cctx.fillRect(x - 3.2, y + height + 2, 6.4, 2.2);
+      }
     }
+    cctx.globalAlpha = 1;
 
     const crowdTexture = new THREE.CanvasTexture(crowdCanvas);
     crowdTexture.wrapS = THREE.RepeatWrapping;
@@ -443,6 +456,7 @@ class Stadium {
     this.scene.add(northStand);
 
     const northCrowd = new THREE.Mesh(new THREE.PlaneGeometry(72, 16.5), crowdMat);
+    northCrowd.name = 'crowd-surface';
     northCrowd.position.set(0, 9.2, -9.8);
     northCrowd.rotation.x = -0.18;
     this.scene.add(northCrowd);
@@ -468,11 +482,13 @@ class Stadium {
 
     const sideCrowdMat = crowdMat;
     const westCrowd = new THREE.Mesh(new THREE.PlaneGeometry(92, 16.5), sideCrowdMat);
+    westCrowd.name = 'crowd-surface';
     westCrowd.position.set(-35.6, 9.2, 25);
     westCrowd.rotation.y = Math.PI / 2;
     this.scene.add(westCrowd);
 
     const eastCrowd = new THREE.Mesh(new THREE.PlaneGeometry(92, 16.5), sideCrowdMat);
+    eastCrowd.name = 'crowd-surface';
     eastCrowd.position.set(35.6, 9.2, 25);
     eastCrowd.rotation.y = -Math.PI / 2;
     this.scene.add(eastCrowd);
@@ -589,7 +605,7 @@ class Stadium {
         ctx.font = 'bold 64px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('🐂', offsetX + 135, 130);
+        ctx.fillText('PF', offsetX + 135, 130);
         ctx.restore();
       }
 
@@ -626,7 +642,7 @@ class Stadium {
       // Slogan / Alt Başlık
       ctx.font = 'bold 22px "Segoe UI", sans-serif';
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillText('⚡ SUPREME ATHLETIC POWER & NUTRITION ⚡', offsetX + 260, 185);
+      ctx.fillText(' SUPREME ATHLETIC POWER & NUTRITION ', offsetX + 260, 185);
 
       // 3. LED Dinamik Enerji Okları (>>>)
       ctx.font = '900 52px sans-serif';

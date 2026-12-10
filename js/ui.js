@@ -19,14 +19,113 @@ class UIManager {
     this.currentStoreCategory = 'balls';
     this.currentLeaderboardFilter = 'money';
     this.currentTransferTier = 'all';
-    this.currentTournamentType = 'world_cup';
+    this.currentTournamentType = 'world_series';
+
+    this.hideTouchKeyboardHints();
 
     this.initEvents();
+    this.initSettings();
+  }
+
+  hideTouchKeyboardHints() {
+    if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+
+    document.querySelectorAll('.key-hint').forEach(element => element.remove());
+    document.querySelectorAll('[title]').forEach(element => {
+      const title = element.getAttribute('title') || '';
+      if (/Kısayol|\b(?:G|Q|E|C|R|L|P|F)\b|\[(?:Space|A\s*\/\s*D)/i.test(title)) {
+        element.removeAttribute('title');
+      }
+    });
+    ['btn-retry-shot', 'btn-toggle-shottype', 'btn-falso-left', 'btn-falso-right', 'btn-cycle-camera'].forEach(id => {
+      const element = document.getElementById(id);
+      if (element) element.innerHTML = element.innerHTML.replace(/\s*\([GQEC R]\)/g, '');
+    });
+    document.querySelectorAll('.pos-desc').forEach(element => {
+      element.textContent = element.textContent.replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim();
+    });
   }
 
   setGame(gameInstance) {
     this.game = gameInstance;
     this.checkInitialState();
+  }
+
+  updateTutorialStep() {
+    const message = document.getElementById('tutorial-step-text');
+    if (message) message.textContent = ['','1. Topu sürükleyerek nişan al.','2. Falso kaydırıcısını kullan.','3. Vuruş yapmak için topu hedefe sürükle.'][this.tutorialStep] || '';
+  }
+
+  completeTutorial() {
+    if (!this.isTutorial) return;
+    this.isTutorial = false;
+    document.getElementById('tutorial-overlay').classList.add('hidden');
+    this.career.player = null;
+    this.setupModal.classList.remove('hidden');
+    const title = this.setupModal.querySelector('.modal-title');
+    if (title) title.textContent = 'Kariyerini oluştur';
+    const startButton = document.getElementById('btn-start-career');
+    if (startButton) startButton.textContent = 'Kariyeri başlat';
+  }
+
+  initSettings() {
+    const settings = JSON.parse(localStorage.getItem('fc_settings') || '{}');
+    const quality = document.getElementById('setting-quality');
+    const music = document.getElementById('setting-music');
+    const effects = document.getElementById('setting-effects');
+    const vibration = document.getElementById('setting-vibration');
+    const sensitivity = document.getElementById('setting-sensitivity');
+    if (quality) quality.value = settings.quality || (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
+    if (music) music.value = settings.music ?? 70;
+    if (effects) effects.value = settings.effects ?? 80;
+    if (vibration) vibration.checked = settings.vibration !== false;
+    if (sensitivity) sensitivity.value = settings.sensitivity ?? 100;
+    const save = () => {
+      const value = { quality: quality.value, music: Number(music.value), effects: Number(effects.value), vibration: vibration.checked, sensitivity: Number(sensitivity.value) };
+      localStorage.setItem('fc_settings', JSON.stringify(value));
+      localStorage.setItem('fc_graphics_quality', value.quality);
+      if (this.game) this.game.applyGraphicsQuality(value.quality);
+      if (window.gameSound) window.gameSound.setVolumes(value.music / 100, value.effects / 100);
+    };
+    [quality, music, effects, vibration, sensitivity].forEach(control => control && control.addEventListener('input', save));
+    [quality, music, effects, vibration, sensitivity].forEach(control => control && control.addEventListener('change', save));
+    const open = () => document.getElementById('settings-modal').classList.remove('hidden');
+    document.querySelectorAll('#btn-open-settings').forEach(button => button.addEventListener('click', open));
+    const close = document.getElementById('btn-close-settings');
+    if (close) close.addEventListener('click', () => document.getElementById('settings-modal').classList.add('hidden'));
+    const resume = document.getElementById('btn-pause-resume');
+    if (resume) resume.addEventListener('click', () => { document.getElementById('pause-modal').classList.add('hidden'); if (this.game) this.game.resumeGame(); });
+    const settingsButton = document.getElementById('btn-pause-settings');
+    if (settingsButton) settingsButton.addEventListener('click', open);
+    const home = document.getElementById('btn-pause-home');
+    if (home) home.addEventListener('click', () => { document.getElementById('pause-modal').classList.add('hidden'); this.setupModal.classList.remove('hidden'); if (this.game) this.game.pauseGame(); });
+    const menu = document.getElementById('btn-open-hud-menu');
+    const panel = document.getElementById('hud-menu-panel');
+    if (menu && panel) menu.addEventListener('click', () => { const shown = panel.classList.toggle('menu-open'); menu.setAttribute('aria-expanded', String(shown)); });
+    document.addEventListener('click', event => { if (panel && panel.classList.contains('menu-open') && !event.target.closest('#hud-menu-panel, #btn-open-hud-menu')) { panel.classList.remove('menu-open'); menu.setAttribute('aria-expanded', 'false'); } });
+    window.addEventListener('backbutton', event => { event.preventDefault(); this.openPauseMenu(); });
+    const appPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (appPlugin && appPlugin.addListener) appPlugin.addListener('backButton', () => this.openPauseMenu());
+    window.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.getElementById('pause-modal').classList.contains('hidden')) { this.game && this.game.resumeGame(); document.getElementById('pause-modal').classList.add('hidden'); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.game && this.game.isPaused) this.openPauseMenu(); });
+    this.applySettings();
+  }
+
+  applySettings() {
+    const settings = JSON.parse(localStorage.getItem('fc_settings') || '{}');
+    if (window.gameSound) window.gameSound.setVolumes((settings.music ?? 70) / 100, (settings.effects ?? 80) / 100);
+  }
+
+  openPauseMenu() {
+    if (this.setupModal && !this.setupModal.classList.contains('hidden')) return;
+    if (this.game) this.game.pauseGame();
+    document.getElementById('pause-modal').classList.remove('hidden');
+  }
+
+  pauseForBackground() {
+    if (this.game) this.game.pauseGame();
+    const modal = document.getElementById('pause-modal');
+    if (modal && (!this.setupModal || this.setupModal.classList.contains('hidden'))) modal.classList.remove('hidden');
   }
 
   checkInitialState() {
@@ -36,12 +135,29 @@ class UIManager {
       this.updatePlayerHUD();
       this.startNextMatch();
     } else {
-      // Yeni kariyer başlatma ekranı
-      this.setupModal.classList.remove('hidden');
+      this.isTutorial = true;
+      this.setupModal.classList.add('hidden');
+      this.career.player = { id: 'tutorial', name: 'Oyuncu', position: 'ST', preferredFoot: 'R', jerseyNumber: 10, overall: 75, money: 0, clubId: 'anadolu', equippedBall: 'ball_pro', equippedBoot: 'boot_copa', equippedHair: 'hair_fade', equippedKit: 'kit_club', equippedGloves: 'gloves_standard', purchasedItems: ['ball_pro','boot_copa','hair_fade','kit_club','gloves_standard'], totalCareerGoals: 0, totalCareerSaves: 0 };
+      this.game.career = this.career;
+      this.tutorialStep = 1;
+      document.getElementById('tutorial-overlay').classList.remove('hidden');
+      this.updateTutorialStep();
+      this.game.setupScenario({ type: 'freekick', title: 'Antrenman', desc: 'Topu sürükleyerek hedef al.', distance: 22, wall: 3, spotX: 0, isTutorial: true });
+      document.addEventListener('pointerup', (event) => { if (event.target.closest('#game-canvas-container') && this.isTutorial && this.tutorialStep === 1) { this.tutorialStep = 2; this.updateTutorialStep(); } }, { once: true });
+      const slider = document.getElementById('falso-slider');
+      if (slider) slider.addEventListener('input', () => { if (this.isTutorial && this.tutorialStep === 2) { this.tutorialStep = 3; this.updateTutorialStep(); } });
     }
   }
 
   initEvents() {
+    document.addEventListener('pointerdown', () => { if (window.gameSound) window.gameSound.startMusic(); }, { once: true });
+    document.addEventListener('click', (event) => {
+      const target = event.target.closest('#btn-open-online, #btn-open-leaderboard, #btn-refresh-leaderboard');
+      if (target && typeof navigator !== 'undefined' && !navigator.onLine) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        this.showSecurityToast('Bağlantı yok. Bu özellik için internet gerekir.');
+      }
+    }, true);
     // 1. Mevki Seçim Kartları
     const posCards = document.querySelectorAll('.pos-card');
     posCards.forEach(card => {
@@ -55,7 +171,10 @@ class UIManager {
     const btnStart = document.getElementById('btn-start-career');
     if (btnStart) {
       btnStart.addEventListener('click', () => {
-        const name = document.getElementById('input-player-name').value || 'Yıldız Oyuncu';
+        const input = document.getElementById('input-player-name');
+        const checkedName = window.cleanPlayerName ? window.cleanPlayerName(input.value) : { name: input.value.trim(), blocked: false };
+        if (checkedName.blocked) { this.showSecurityToast('Bu ad uygun değil. Başka bir ad dene.'); return; }
+        const name = checkedName.name || 'Oyuncu';
         const selectedCard = document.querySelector('.pos-card.selected');
         const pos = selectedCard ? selectedCard.dataset.pos : 'ST';
         const footSelect = document.getElementById('select-preferred-foot');
@@ -65,6 +184,7 @@ class UIManager {
 
         this.career.createProfile(name, pos, num, clubId, preferredFoot);
         if (this.game) {
+          this.game.resumeGame();
           this.game.currentFoot = preferredFoot;
         }
         this.setupModal.classList.add('hidden');
@@ -105,7 +225,7 @@ class UIManager {
     if (btnMute) {
       btnMute.addEventListener('click', () => {
         const isMuted = window.gameSound.toggleMute();
-        btnMute.innerText = isMuted ? '🔇' : '🔊';
+        btnMute.innerText = isMuted ? 'SES: KAPALI' : 'SES: AÇIK';
       });
     }
 
@@ -426,9 +546,13 @@ class UIManager {
       }
       // [Escape] -> Açık olan tüm modalları kapat
       else if (e.code === 'Escape' || e.key === 'Escape') {
-        document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(modal => {
-          modal.classList.add('hidden');
-        });
+        const pauseModal = document.getElementById('pause-modal');
+        if (pauseModal && !pauseModal.classList.contains('hidden')) {
+          pauseModal.classList.add('hidden');
+          if (this.game) this.game.resumeGame();
+        } else {
+          document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(modal => modal.classList.add('hidden'));
+        }
       }
     });
 
@@ -501,9 +625,9 @@ class UIManager {
     const club = this.career.getCurrentClub();
 
     document.getElementById('hud-player-name').innerText = p.name;
-    document.getElementById('hud-player-pos').innerText = p.position === 'GK' ? '🧤 KALECİ (GK)' : (p.position === 'CAM' ? '🎯 10 NUMARA (CAM)' : '⚡ FORVET (ST)');
+    document.getElementById('hud-player-pos').innerText = p.position === 'GK' ? 'KALECİ (GK)' : (p.position === 'CAM' ? '10 NUMARA (CAM)' : 'FORVET (ST)');
     document.getElementById('hud-jersey-badge').innerText = '#' + p.jerseyNumber;
-    document.getElementById('hud-club-name').innerText = club.badge + ' ' + club.name;
+    document.getElementById('hud-club-name').innerText = club.short + ' · ' + club.name;
     document.getElementById('hud-player-ovr').innerText = p.overall;
     document.getElementById('hud-season-badge').innerText = `SEZON ${this.career.season} - MAÇ ${this.career.currentMatchIndex + 1}/${this.career.matchesPerSeason}`;
 
@@ -517,9 +641,9 @@ class UIManager {
     const hintEl = document.getElementById('hud-control-hint');
     if (hintEl) {
       if (p.position === 'GK') {
-        hintEl.innerHTML = `🧤 <b>KALECİ MODU:</b> Fareyi sağa/sola oynatarak açıyı kapat | Tıkla veya [Space / A - D] ile uçarak kurtar!`;
+        hintEl.innerHTML = `<b>KALECİ:</b> Fareyle yön belirle, klavyeyle hamle yap.`;
       } else {
-        hintEl.innerHTML = `⚽ <b>ŞUT & FALSO:</b> Fareyle basılı tutup yukarı/geriye çek ve kavisle bırak! 90'a aşır! | [R] Tekrar Vur`;
+        hintEl.innerHTML = `<b>ŞUT VE FALSO:</b> Basılı tutup sürükleyerek yön ver.`;
       }
     }
   }
@@ -530,8 +654,9 @@ class UIManager {
     this.updatePlayerHUD();
 
     // Üst Skorboard Bilgileri
-    document.getElementById('hud-team-home').innerText = match.homeTeam;
-    document.getElementById('hud-team-away').innerText = match.awayTeam;
+    const teamCode = (name) => String(name).replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).map(part => part[0]).join('').toLocaleUpperCase('tr-TR').slice(0, 3).padEnd(3, 'X');
+    document.getElementById('hud-team-home').innerText = teamCode(match.homeTeam);
+    document.getElementById('hud-team-away').innerText = teamCode(match.awayTeam);
     document.getElementById('hud-score-display').innerText = '0 - 0';
 
     if (window.gameSound) window.gameSound.playWhistle(false);
@@ -568,9 +693,9 @@ class UIManager {
       const elWage = document.getElementById('sum-earn-wage');
       if (elWage) {
         if (e.isPayday) {
-          elWage.innerHTML = `€${(e.baseWage || 0).toLocaleString('tr-TR')} <span style="font-size:0.75rem; color:#00ff88; font-weight:700;">(Haftalık Bordro 💰)</span>`;
+          elWage.innerHTML = `€${(e.baseWage || 0).toLocaleString('tr-TR')} <span style="font-size:0.75rem; color:#00ff88; font-weight:700;">(Haftalık Bordro )</span>`;
         } else {
-          elWage.innerHTML = `€0 <span style="font-size:0.75rem; color:#94a3b8; font-weight:700;">(Hafta İçi - Maaş Gününe 1 Maç Kaldı 📅)</span>`;
+          elWage.innerHTML = `€0 <span style="font-size:0.75rem; color:#94a3b8; font-weight:700;">(Hafta İçi - Maaş Gününe 1 Maç Kaldı )</span>`;
         }
       }
       const elPerf = document.getElementById('sum-earn-perf');
@@ -587,7 +712,7 @@ class UIManager {
 
     const btnNext = document.getElementById('btn-next-match');
     if (summary.isTournament) {
-      btnNext.innerText = '🏆 TURNUVA EKRANINA DÖN ➔';
+      btnNext.innerText = 'TURNUVA EKRANINA DÖN';
       btnNext.onclick = () => {
         this.matchSummaryModal.classList.add('hidden');
         if (this.tournamentModal) {
@@ -599,7 +724,7 @@ class UIManager {
         setTimeout(() => alert(summary.tournResult.msg), 400);
       }
     } else {
-      btnNext.innerText = isSeasonEnd ? '🏆 SEZONU TAMAMLA & TRANSFER TEKLİFLERİNE GEÇ' : 'SONRAKİ MAÇA GEÇ ➔';
+      btnNext.innerText = isSeasonEnd ? ' SEZONU TAMAMLA & TRANSFER TEKLİFLERİNE GEÇ' : 'SONRAKİ MAÇA GEÇ';
       btnNext.onclick = () => {
         this.matchSummaryModal.classList.add('hidden');
         if (this.isPendingSeasonEnd) {
@@ -653,13 +778,13 @@ class UIManager {
 
       let actionBtnHtml = '';
       if (isEquipped) {
-        actionBtnHtml = `<button class="btn-store-action active-equipped" disabled>✓ KUŞANILDI</button>`;
+        actionBtnHtml = `<button class="btn-store-action active-equipped" disabled>KUŞANILDI</button>`;
       } else if (isOwned) {
         actionBtnHtml = `<button class="btn-store-action equip" data-cat="${category}" data-id="${item.id}">KUŞAN</button>`;
       } else {
         const canAfford = p.money >= item.price;
         actionBtnHtml = `<button class="btn-store-action buy" data-cat="${category}" data-id="${item.id}" ${canAfford ? '' : 'style="opacity:0.75;"'}>
-          🛒 SATIN AL
+           SATIN AL
         </button>`;
       }
 
@@ -667,25 +792,33 @@ class UIManager {
       let statsPillsHtml = '';
       if (item.stats) {
         const pills = [];
-        if (item.stats.power) pills.push(`<span class="store-stat-pill power">⚡ +${item.stats.power} ŞUT GÜCÜ</span>`);
-        if (item.stats.curve) pills.push(`<span class="store-stat-pill curve">🌪️ +${item.stats.curve} FALSO</span>`);
-        if (item.stats.trivela) pills.push(`<span class="store-stat-pill trivela">🌀 +${item.stats.trivela} TRİVELA</span>`);
-        if (item.stats.accuracy) pills.push(`<span class="store-stat-pill accuracy">🎯 +${item.stats.accuracy} İSABET</span>`);
-        if (item.stats.ballSpeed) pills.push(`<span class="store-stat-pill speed">🚀 +${item.stats.ballSpeed} TOP HIZI</span>`);
-        if (item.stats.dipKnuckle) pills.push(`<span class="store-stat-pill knuckle">💥 +${item.stats.dipKnuckle} KNUCKLE</span>`);
-        if (item.stats.gkReflex) pills.push(`<span class="store-stat-pill reflex">🧤 +${item.stats.gkReflex} REFLEKS</span>`);
-        if (item.stats.gkReach) pills.push(`<span class="store-stat-pill reach">🦅 +${item.stats.gkReach} KANAT AÇIKLIĞI</span>`);
-        if (item.stats.gkParry) pills.push(`<span class="store-stat-pill parry">🛡️ +${item.stats.gkParry} ÇELME</span>`);
-        if (item.stats.wageBonus) pills.push(`<span class="store-stat-pill wage">💰 +%${item.stats.wageBonus} MAAŞ PRİMİ</span>`);
-        if (item.stats.charisma) pills.push(`<span class="store-stat-pill charisma">👑 +${item.stats.charisma} PRESTİJ</span>`);
+        if (item.stats.power) pills.push(`<span class="store-stat-pill power"> +${item.stats.power} ŞUT GÜCÜ</span>`);
+        if (item.stats.curve) pills.push(`<span class="store-stat-pill curve"> +${item.stats.curve} FALSO</span>`);
+        if (item.stats.trivela) pills.push(`<span class="store-stat-pill trivela"> +${item.stats.trivela} TRİVELA</span>`);
+        if (item.stats.accuracy) pills.push(`<span class="store-stat-pill accuracy"> +${item.stats.accuracy} İSABET</span>`);
+        if (item.stats.ballSpeed) pills.push(`<span class="store-stat-pill speed"> +${item.stats.ballSpeed} TOP HIZI</span>`);
+        if (item.stats.dipKnuckle) pills.push(`<span class="store-stat-pill knuckle"> +${item.stats.dipKnuckle} KNUCKLE</span>`);
+        if (item.stats.gkReflex) pills.push(`<span class="store-stat-pill reflex"> +${item.stats.gkReflex} REFLEKS</span>`);
+        if (item.stats.gkReach) pills.push(`<span class="store-stat-pill reach"> +${item.stats.gkReach} KANAT AÇIKLIĞI</span>`);
+        if (item.stats.gkParry) pills.push(`<span class="store-stat-pill parry"> +${item.stats.gkParry} ÇELME</span>`);
+        if (item.stats.wageBonus) pills.push(`<span class="store-stat-pill wage"> +%${item.stats.wageBonus} MAAŞ PRİMİ</span>`);
+        if (item.stats.charisma) pills.push(`<span class="store-stat-pill charisma"> +${item.stats.charisma} PRESTİJ</span>`);
         if (pills.length > 0) {
           statsPillsHtml = `<div class="store-card-stats-box">${pills.join('')}</div>`;
         }
       }
 
+      const iconMarkup = {
+        balls: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="m24 16 7 5-3 9h-8l-3-9 7-5Zm-7 5-9 2m32-2-9-2m-14 9-4 8m14-8 4 8m-7-22 2-6m5 6-2-6"/></svg>',
+        boots: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 9h11l2 13 10 4 4 9v4H8v-7l7-4-3-19Zm-4 26h31m-25-2 3 4m5-4 3 4m5-4 3 4"/></svg>',
+        gloves: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 25V12a3 3 0 0 1 6 0v9-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v13-7a3 3 0 0 1 6 0v13c0 8-5 12-13 12h-4c-4 0-7-2-9-6l-5-9a3 3 0 0 1 5-3l4 5"/></svg>',
+        hairs: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 27c0-10 5-17 13-17s13 7 13 17v10H11V27Zm0 2h26m-20-4v-3m7 3v-4m7 4v-3"/></svg>',
+        kits: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="m17 8 7 4 7-4 11 6-5 9-5-2v20H16V21l-5 2-5-9 11-6Zm7 4v11m-10-2 4-2m19 2-4-2"/></svg>'
+      }[category] || '';
+
       card.innerHTML = `
         <div class="store-card-header">
-          <div class="store-card-icon">${item.icon}</div>
+          <div class="store-card-icon">${iconMarkup}</div>
           <span class="store-card-badge" style="background:${item.accentColor}22; color:${item.accentColor}; border:1px solid ${item.accentColor}55;">
             ${item.badge}
           </span>
@@ -750,7 +883,7 @@ class UIManager {
       if (freshData && this.currentLeaderboardFilter === filter) {
         this._renderLeaderboardRows(freshData, filter);
         if (statusEl) {
-          statusEl.innerHTML = '<span class="lb-live-dot"></span> CANLI BULUT VERİSİ (GERÇEK OYUNCULAR)';
+          statusEl.textContent = this.career.lastLeaderboardConnection ? 'Çevrimiçi liste güncellendi' : 'Bağlantı yok · kayıtlı liste gösteriliyor';
         }
       }
     }).catch(e => {
@@ -769,9 +902,9 @@ class UIManager {
     if (!leaderboardData || leaderboardData.length === 0) {
       listContainer.innerHTML = `
         <div style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-          <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">⚽</div>
-          <div style="font-weight: 800; font-size: 1.05rem; color: #f8fafc;">Henüz kayıtlı başka oyuncu yok</div>
-          <div style="font-size: 0.85rem; margin-top: 0.3rem;">Oyuna ilk başlayan sensin! Arkadaşına linki at, anında buraya gelsin!</div>
+          <div style="font-size: 2.2rem; margin-bottom: 0.5rem;"></div>
+          <div style="font-weight: 800; font-size: 1.05rem; color: #f8fafc;">İlk oyuncular arasındasın!</div>
+          <div style="font-size: 0.85rem; margin-top: 0.3rem;">Sıralama, çevrimiçi oyuncu kayıtları geldikçe güncellenir.</div>
         </div>
       `;
       return;
@@ -785,9 +918,9 @@ class UIManager {
 
       let rankDisplay = `#${entry.rank}`;
       let rankBadgeClass = '';
-      if (entry.rank === 1) { rankDisplay = '🥇 1'; rankBadgeClass = 'lb-rank-1'; }
-      else if (entry.rank === 2) { rankDisplay = '🥈 2'; rankBadgeClass = 'lb-rank-2'; }
-      else if (entry.rank === 3) { rankDisplay = '🥉 3'; rankBadgeClass = 'lb-rank-3'; }
+      if (entry.rank === 1) { rankDisplay = ' 1'; rankBadgeClass = 'lb-rank-1'; }
+      else if (entry.rank === 2) { rankDisplay = ' 2'; rankBadgeClass = 'lb-rank-2'; }
+      else if (entry.rank === 3) { rankDisplay = ' 3'; rankBadgeClass = 'lb-rank-3'; }
 
       const moneyVal = Number(entry.money) || 0;
       const ovrVal = Number(entry.ovr) || 75;
@@ -802,11 +935,11 @@ class UIManager {
         scoreDisplay = `${ovrVal} OVR`;
       } else {
         const compositeScore = Math.round(((ovrVal * 1500000) + moneyVal) / 1000000);
-        scoreDisplay = `⭐ ${compositeScore}P`;
+        scoreDisplay = ` ${compositeScore}P`;
       }
 
-      const userTag = entry.isUser ? '<span class="lb-user-badge">SEN</span>' : '<span class="lb-real-tag">🟢 CANLI OYUNCU</span>';
-      const safeName = this.escapeHtml(entry.name);
+      const userTag = entry.isUser ? '<span class="lb-user-badge">SEN</span>' : '';
+      const safeName = this.escapeHtml(stripInterfaceEmoji(entry.name));
       const safeClub = this.escapeHtml(entry.club || 'Kulüpsüz');
 
       row.innerHTML = `
@@ -814,7 +947,7 @@ class UIManager {
           <span class="lb-rank-badge ${rankBadgeClass}">${rankDisplay}</span>
         </div>
         <div class="lb-col-player">
-          <span class="lb-player-flag">${this.escapeHtml(entry.country || '⚽')}</span>
+          <span class="lb-player-flag"></span>
           <div class="lb-player-names">
             <span class="lb-player-title">${safeName} ${userTag}</span>
             <span class="lb-player-club">${safeClub}</span>
@@ -831,7 +964,8 @@ class UIManager {
     // Gerçek oyuncu sayısı bilgilendirme bandı
     const infoStrip = document.createElement('div');
     infoStrip.style.cssText = 'text-align: center; padding: 0.8rem 1rem; color: #94a3b8; font-size: 0.82rem; border-top: 1px solid rgba(255,255,255,0.06); margin-top: 0.4rem;';
-    infoStrip.innerHTML = `👥 <b>Sitede oynayan toplam ${leaderboardData.length} gerçek oyuncu listelenmektedir.</b> (Sıfır bot)`;
+    const otherPlayers = leaderboardData.filter(entry => !entry.isUser).length;
+    infoStrip.textContent = otherPlayers === 0 ? 'İlk oyuncular arasındasın!' : `${otherPlayers} oyuncu listeleniyor`;
     listContainer.appendChild(infoStrip);
   }
 
@@ -843,7 +977,7 @@ class UIManager {
     const toast = document.createElement('div');
     toast.className = 'security-alert-toast';
     toast.innerHTML = `
-      <span style="font-size:1.5rem;">🛡️</span>
+      <span style="font-size:1.5rem;"></span>
       <div>
         <div style="color:#fef08a; font-size:0.75rem; font-weight:900; letter-spacing:0.5px; margin-bottom:2px;">GÜVENLİK & ANTİ-HİLE</div>
         <div style="font-size:0.85rem; line-height:1.2;">${message}</div>
@@ -882,7 +1016,7 @@ class UIManager {
             <h3 class="tr-club-name">${offer.club.name}</h3>
             <span class="tr-league">${offer.status}</span>
           </div>
-          <div class="tr-tier-badge">${offer.club.tier === 3 ? '⭐ DÜNYA DEVİ' : (offer.club.tier === 2 ? '🔥 SÜPER LİG' : '🟢 1. LİG')}</div>
+          <div class="tr-tier-badge">${offer.club.tier === 3 ? ' KITA LİGİ KULÜBÜ' : (offer.club.tier === 2 ? ' Kıyı Ligi' : ' Gelişim Ligi')}</div>
         </div>
 
         <div class="tr-card-body">
@@ -901,7 +1035,7 @@ class UIManager {
         </div>
 
         <button class="btn-sign-contract" data-club="${offer.club.id}" data-wage="${offer.weeklyWage}">
-          ✍️ TEKLİFİ KABUL ET & İMZALA
+           TEKLİFİ KABUL ET & İMZALA
         </button>
       `;
 
@@ -970,9 +1104,9 @@ class UIManager {
       if (club.isCurrent) {
         actionBtnHtml = `<button class="btn-club-action current" disabled>MEVCUT KULÜBÜN</button>`;
       } else if (club.isEligible) {
-        actionBtnHtml = `<button class="btn-club-action sign" data-club="${club.id}">✍️ ANLAŞMA SAĞLA & İMZALA</button>`;
+        actionBtnHtml = `<button class="btn-club-action sign" data-club="${club.id}"> ANLAŞMA SAĞLA & İMZALA</button>`;
       } else {
-        actionBtnHtml = `<button class="btn-club-action locked" disabled>🔒 ${club.minOvrNeeded} OVR GEREKLİ (+${club.ovrDiff})</button>`;
+        actionBtnHtml = `<button class="btn-club-action locked" disabled> ${club.minOvrNeeded} OVR GEREKLİ (+${club.ovrDiff})</button>`;
       }
 
       card.innerHTML = `
@@ -983,13 +1117,13 @@ class UIManager {
             <span class="club-card-league">${club.league}</span>
           </div>
           <span class="club-tier-badge tier-${club.tier}">
-            ${club.tier === 3 ? '👑 AVRUPA DEVİ' : (club.tier === 2 ? '⚡ SÜPER LİG' : '🟢 1. LİG')}
+            ${club.tier === 3 ? ' AVRUPA DEVİ' : (club.tier === 2 ? ' Kıyı Ligi' : ' Gelişim Ligi')}
           </span>
         </div>
         <div class="club-card-body">
           <div class="club-stat-row">
             <span>Kulüp İtibarı:</span>
-            <b>⭐ ${club.reputation} / 100</b>
+            <b> ${club.reputation} / 100</b>
           </div>
           <div class="club-stat-row">
             <span>Gereken Asgari OVR:</span>
@@ -1112,9 +1246,9 @@ class UIManager {
   }
 
   // ==========================================================
-  // TURNUVA VE KUPA MODU (DÜNYA KUPASI & DEVLER LİGİ & MÜZE)
+  // TURNUVA VE KUPA MODU (Dünya Turnuvası & DEVLER LİGİ & MÜZE)
   // ==========================================================
-  renderTournament(tournType = 'world_cup') {
+  renderTournament(tournType = 'world_series') {
     const container = document.getElementById('tourn-content-view');
     if (!container) return;
     container.innerHTML = '';
@@ -1124,9 +1258,9 @@ class UIManager {
 
     // 1. KUPA DOLABI (MÜZE) GÖRÜNÜMÜ
     if (tournType === 'cabinet') {
-      if (titleEl) titleEl.innerText = '🏛️ KULÜP KUPA DOLABI & MÜZE';
+      if (titleEl) titleEl.innerText = ' KULÜP KUPA DOLABI & MÜZE';
       if (badgeEl) {
-        badgeEl.innerText = '🌟 KAZANILAN ZAFERLER';
+        badgeEl.innerText = ' KAZANILAN ZAFERLER';
         badgeEl.style.borderColor = '#ffd700';
         badgeEl.style.color = '#ffd700';
       }
@@ -1135,10 +1269,10 @@ class UIManager {
       grid.className = 'trophy-cabinet-grid';
 
       const allTrophies = [
-        { id: 'trophy_world_cup', name: 'FIFA Altın Dünya Kupası', icon: '🏆', desc: '2026 Dünya Kupası Şampiyonu! Dünyanın zirvesindesin.', reward: '€25.000.000' },
-        { id: 'trophy_ucl', name: 'UEFA Devler Ligi Kupası', icon: '⭐', desc: 'Avrupa Şampiyonu! Kıtanın en büyük kulüplerini dize getirdin.', reward: '€18.000.000' },
-        { id: 'trophy_superlig', name: 'Süper Lig Şampiyonluk Kupası', icon: '🥇', desc: 'Lig Maratonu Şampiyonluğu!', reward: '€10.000.000' },
-        { id: 'trophy_golden_boot', name: 'Avrupa Altın Ayakkabı', icon: '👟', desc: 'Sezonun Gol Kralı! Kaleleri fethettin.', reward: '€5.000.000' }
+        { id: 'trophy_world_series', name: 'Dünya Turnuvası Kupası', icon: '', desc: 'Dünya Turnuvası birinciliği.', reward: '€25.000.000' },
+        { id: 'trophy_continental', name: 'KITA KUPASI Kupası', icon: '', desc: 'Avrupa Şampiyonu! Kıtanın en büyük kulüplerini dize getirdin.', reward: '€18.000.000' },
+        { id: 'trophy_coastal_league', name: 'Kıyı Ligi Şampiyonluk Kupası', icon: '', desc: 'Lig Maratonu Şampiyonluğu!', reward: '€10.000.000' },
+        { id: 'trophy_golden_boot', name: 'Avrupa Altın Ayakkabı', icon: '', desc: 'Sezonun Gol Kralı! Kaleleri fethettin.', reward: '€5.000.000' }
       ];
 
       const userTrophies = (this.career.player && this.career.player.trophies) ? this.career.player.trophies : [];
@@ -1151,7 +1285,7 @@ class UIManager {
           <div class="trophy-icon">${t.icon}</div>
           <div class="trophy-title">${t.name}</div>
           <div class="trophy-desc">${t.desc}</div>
-          <div class="trophy-reward-badge">${isUnlocked ? '🏆 KAZANILDI' : '🔒 KİLİTLİ'} (${t.reward})</div>
+          <div class="trophy-reward-badge">${isUnlocked ? ' KAZANILDI' : ' KİLİTLİ'} (${t.reward})</div>
         `;
         grid.appendChild(card);
       });
@@ -1160,24 +1294,24 @@ class UIManager {
       return;
     }
 
-    // 2. TURNUVA AŞAMASI (DÜNYA KUPASI VEYA ŞAMPİYONLAR LİGİ)
+    // 2. TURNUVA AŞAMASI (Dünya Turnuvası VEYA Kıta Kupası)
     let tourn = this.career.activeTournament;
     if (!tourn || tourn.id !== tournType) {
       tourn = this.career.loadTournament(tournType);
     }
 
-    if (titleEl) titleEl.innerText = `${tourn.badge || '🏆'} ${tourn.name}`;
+    if (titleEl) titleEl.innerText = `${tourn.badge || ''} ${tourn.name}`;
     if (badgeEl) {
       if (tourn.status === 'won') {
-        badgeEl.innerText = '🏆 ŞAMPİYON! KUPA MÜZEDE';
+        badgeEl.innerText = ' ŞAMPİYON! KUPA MÜZEDE';
         badgeEl.style.borderColor = '#00ff88';
         badgeEl.style.color = '#00ff88';
       } else if (tourn.status === 'eliminated') {
-        badgeEl.innerText = '❌ TURNUVAYA VEDA EDİLDİ';
+        badgeEl.innerText = ' TURNUVAYA VEDA EDİLDİ';
         badgeEl.style.borderColor = '#ff3366';
         badgeEl.style.color = '#ff3366';
       } else {
-        badgeEl.innerText = `⚔️ ${tourn.stages[tourn.currentStageIdx]} (${tourn.currentStageIdx + 1}/${tourn.stages.length})`;
+        badgeEl.innerText = ` ${tourn.stages[tourn.currentStageIdx]} (${tourn.currentStageIdx + 1}/${tourn.stages.length})`;
         badgeEl.style.borderColor = '#ffd700';
         badgeEl.style.color = '#ffd700';
       }
@@ -1187,7 +1321,7 @@ class UIManager {
     const tableTitle = document.createElement('div');
     tableTitle.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
     tableTitle.innerHTML = `
-      <h3 style="font-size:1.05rem; color:#ffd700; margin:0; font-weight:800;">📊 ${tourn.groupName || 'Grup Aşaması'} Puan Tablosu</h3>
+      <h3 style="font-size:1.05rem; color:#ffd700; margin:0; font-weight:800;"> ${tourn.groupName || 'Grup Aşaması'} Puan Tablosu</h3>
       <span style="font-size:0.75rem; color:#94a3b8; font-weight:700;">(İlk 2 sıradaki takım eleme turlarına çıkar)</span>
     `;
     container.appendChild(tableTitle);
@@ -1221,7 +1355,7 @@ class UIManager {
       tableHtml += `
         <tr class="${isUser ? 'user-row' : ''} ${isTop2 ? 'advancing' : ''}">
           <td style="font-weight:800;">${idx + 1}</td>
-          <td style="text-align:left; font-weight:700;">${team.flag || '🏳️'} ${team.name} ${isUser ? '<span style="font-size:0.7rem; color:#00ff88; margin-left:4px;">(SEN)</span>' : ''}</td>
+          <td style="text-align:left; font-weight:700;">${team.flag || ''} ${team.name} ${isUser ? '<span style="font-size:0.7rem; color:#00ff88; margin-left:4px;">(SEN)</span>' : ''}</td>
           <td><span style="background:rgba(255,255,255,0.1); padding:0.15rem 0.4rem; border-radius:6px; font-size:0.75rem;">${team.ovr || 80}</span></td>
           <td>${team.played}</td>
           <td>${team.won}</td>
@@ -1245,7 +1379,7 @@ class UIManager {
     // B) Eleme Ağacı (Knockout Bracket)
     const bracketTitle = document.createElement('h3');
     bracketTitle.style.cssText = 'font-size:1.05rem; color:#ffd700; margin:0.5rem 0 0 0; font-weight:800;';
-    bracketTitle.innerText = '⚔️ ELEME TURLARI & FİNAL YOLU';
+    bracketTitle.innerText = ' ELEME TURLARI & FİNAL YOLU';
     container.appendChild(bracketTitle);
 
     const bracketGrid = document.createElement('div');
@@ -1266,7 +1400,7 @@ class UIManager {
           <span>${ko.userMatch.away}</span>
         </div>
         <div class="tourn-bracket-status" style="color: ${isPlayed ? '#00ff88' : (isCurrentStage ? '#ffd700' : '#94a3b8')};">
-          ${isPlayed ? '✅ KAZANILDI' : (isCurrentStage ? '🔥 ŞU ANKİ TUR' : '⏳ BEKLENİYOR')}
+          ${isPlayed ? ' KAZANILDI' : (isCurrentStage ? ' ŞU ANKİ TUR' : ' BEKLENİYOR')}
         </div>
       `;
       bracketGrid.appendChild(bCard);
@@ -1279,32 +1413,32 @@ class UIManager {
 
     if (tourn.status === 'won') {
       actionCard.innerHTML = `
-        <div style="font-size: 2.5rem;">🏆</div>
+        <div style="font-size: 2.5rem;"></div>
         <div style="font-size: 1.25rem; font-weight: 900; color: #ffd700;">ŞAMPİYONLUK KUPASI MÜZENİ SÜSLÜYOR!</div>
         <div style="font-size: 0.9rem; color: #cbd5e1;">Bu prestijli turnuvayı şampiyon olarak tamamlayarak tarihe geçtin.</div>
         <button id="btn-restart-tournament" class="btn-primary" style="background: linear-gradient(135deg, #00f2fe, #4facfe); max-width: 320px;">
-          🔄 TURNUVAYI YENİDEN BAŞLAT
+           TURNUVAYI YENİDEN BAŞLAT
         </button>
       `;
     } else if (tourn.status === 'eliminated') {
       actionCard.innerHTML = `
-        <div style="font-size: 2.5rem;">💔</div>
+        <div style="font-size: 2.5rem;"></div>
         <div style="font-size: 1.25rem; font-weight: 900; color: #ff3366;">TURNUVADAN ELENDİNİZ</div>
         <div style="font-size: 0.9rem; color: #cbd5e1;">Mücadele takdire şayandı. Yeni bir turnuva başlatıp kupaya koş!</div>
         <button id="btn-restart-tournament" class="btn-primary" style="background: linear-gradient(135deg, #ff416c, #ff4b2b); max-width: 320px;">
-          🔄 YENİ TURNUVA BAŞLAT
+           YENİ TURNUVA BAŞLAT
         </button>
       `;
     } else {
       const currentStageName = tourn.stages[tourn.currentStageIdx] || 'Turnuva Maçı';
-      let oppTeamName = 'Brezilya 🇧🇷';
+      let oppTeamName = 'Brezilya ';
       if (tourn.currentStageIdx < 3) {
         const others = tourn.teams.filter(t => !t.isUserTeam && t.id !== 'my_club');
         const opp = others[tourn.currentStageIdx] || others[0];
         oppTeamName = `${opp.name} ${opp.flag || ''}`;
       } else {
         const koMatch = tourn.knockoutTree[tourn.currentStageIdx - 3];
-        oppTeamName = koMatch ? koMatch.userMatch.away : 'Dünya Karması 🌍';
+        oppTeamName = koMatch ? koMatch.userMatch.away : 'Dünya Karması ';
       }
 
       actionCard.innerHTML = `
@@ -1314,9 +1448,9 @@ class UIManager {
           <span style="color: #ffd700; margin: 0 0.5rem;">VS</span> 
           ${oppTeamName}
         </div>
-        <div style="font-size: 0.85rem; color: #00ff88; font-weight: 700;">🎯 Aşama: ${currentStageName}</div>
+        <div style="font-size: 0.85rem; color: #00ff88; font-weight: 700;"> Aşama: ${currentStageName}</div>
         <button id="btn-start-tourn-action" class="btn-primary" style="background: linear-gradient(135deg, #f1c40f, #e67e22); font-size: 1.1rem; padding: 0.85rem 2rem; max-width: 360px; box-shadow: 0 0 20px rgba(241, 196, 15, 0.4);">
-          ⚽ ${currentStageName.toUpperCase()} MAÇINA BAŞLA
+           ${currentStageName.toUpperCase()} MAÇINA BAŞLA
         </button>
       `;
     }
@@ -1336,14 +1470,14 @@ class UIManager {
     if (btnStartAction) {
       btnStartAction.addEventListener('click', () => {
         this.tournamentModal.classList.add('hidden');
-        let oppTeamName = 'Brezilya 🇧🇷';
+        let oppTeamName = 'Brezilya ';
         if (tourn.currentStageIdx < 3) {
           const others = tourn.teams.filter(t => !t.isUserTeam && t.id !== 'my_club');
           const opp = others[tourn.currentStageIdx] || others[0];
           oppTeamName = `${opp.name} ${opp.flag || ''}`;
         } else {
           const koMatch = tourn.knockoutTree[tourn.currentStageIdx - 3];
-          oppTeamName = koMatch ? koMatch.userMatch.away : 'Dünya Karması 🌍';
+          oppTeamName = koMatch ? koMatch.userMatch.away : 'Dünya Karması ';
         }
         const stageTitle = tourn.stages[tourn.currentStageIdx] || 'Turnuva Maçı';
         if (this.game && this.game.startTournamentMatch) {
@@ -1372,7 +1506,8 @@ class UIManager {
     const badge = document.getElementById('hud-updates-badge');
     const updates = Array.isArray(window.SITE_UPDATES) ? window.SITE_UPDATES : [];
     if (badge && updates.length > 0) {
-      badge.innerText = updates[0].version || 'v15';
+      badge.innerText = window.APP_VERSION || updates[0].version || 'v1';
+      document.title = `Futbol Kariyer 3D ${window.APP_VERSION || ''}`;
     }
   }
 
@@ -1383,102 +1518,10 @@ class UIManager {
     const summaryBar = document.getElementById('updates-summary-bar');
     const listContainer = document.getElementById('updates-list-container');
     if (!summaryBar || !listContainer) return;
-
     const updates = Array.isArray(window.SITE_UPDATES) ? window.SITE_UPDATES : [];
-    if (updates.length === 0) {
-      summaryBar.innerHTML = '';
-      listContainer.innerHTML = '<div class="update-empty-state">Henüz kayıtlı güncelleme yok. Klasördeki <code>siteyi_guncelle_ve_yayinla.cmd</code> dosyasını çalıştırarak ilk detaylı sürüm kaydını oluşturabilirsiniz.</div>';
-      return;
-    }
-
-    const latest = updates[0];
-    summaryBar.innerHTML = `
-      <div class="updates-stat-chip">
-        <span class="chip-label">SON SÜRÜM</span>
-        <span class="chip-val">${this.escapeHtml(latest.version || 'v15')}</span>
-      </div>
-      <div class="updates-stat-chip">
-        <span class="chip-label">SON GÜNCELLEME</span>
-        <span class="chip-val">${this.escapeHtml(latest.date || '-')}</span>
-      </div>
-      <div class="updates-stat-chip">
-        <span class="chip-label">TOPLAM KAYIT</span>
-        <span class="chip-val">${updates.length} Sürüm</span>
-      </div>
-      <a class="updates-github-link" href="https://github.com/facheliontus/futbol/commits/main" target="_blank" rel="noopener noreferrer">
-        🔗 GitHub Geçmişini Aç
-      </a>
-    `;
-
-    listContainer.innerHTML = updates.map((entry, idx) => {
-      const files = Array.isArray(entry.files) ? entry.files : [];
-      const highlights = Array.isArray(entry.highlights) ? entry.highlights : [];
-      const stats = entry.stats || {};
-      const isLatest = idx === 0;
-
-      const highlightsHtml = highlights.length > 0
-        ? `<ul class="update-highlights-list">${highlights.map((h) => `<li>${this.escapeHtml(h)}</li>`).join('')}</ul>`
-        : '';
-
-      const filesHtml = files.length > 0
-        ? `
-          <div class="update-files-section">
-            <div class="update-files-title">📁 Değişen Dosyalar (${files.length})</div>
-            <div class="update-files-grid">
-              ${files.map((f) => {
-                const detailsHtml = Array.isArray(f.details) && f.details.length > 0
-                  ? `<div class="update-file-details">${f.details.map((d) => `<span>• ${this.escapeHtml(d)}</span>`).join('')}</div>`
-                  : '';
-                return `
-                  <div class="update-file-item">
-                    <div class="update-file-top">
-                      <span class="update-file-status">${this.escapeHtml(f.statusLabel || 'Güncellendi')}</span>
-                      <code class="update-file-path">${this.escapeHtml(f.path)}</code>
-                      <span class="update-file-category">${this.escapeHtml(f.category || '')}</span>
-                      <span class="update-file-diff">
-                        <span class="diff-plus">+${Number(f.added || 0)}</span>
-                        <span class="diff-minus">-${Number(f.removed || 0)}</span>
-                      </span>
-                    </div>
-                    ${detailsHtml}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `
-        : '';
-
-      const statsLine = (stats.filesChanged > 0)
-        ? `
-          <div class="update-card-stats">
-            <span>📄 ${stats.filesChanged} dosya</span>
-            <span class="diff-plus">+${stats.linesAdded || 0} satır</span>
-            <span class="diff-minus">-${stats.linesRemoved || 0} satır</span>
-          </div>
-        `
-        : '';
-
-      return `
-        <article class="update-card ${isLatest ? 'update-card-latest' : ''}">
-          <div class="update-card-header">
-            <div class="update-card-title-row">
-              <span class="update-version-badge">${this.escapeHtml(entry.version || '')}</span>
-              ${isLatest ? '<span class="update-latest-tag">EN YENİ</span>' : ''}
-              <h3 class="update-card-title">${this.escapeHtml(entry.title || 'Güncelleme')}</h3>
-            </div>
-            <div class="update-card-meta">
-              <span>🕒 ${this.escapeHtml(entry.date || '')}</span>
-              ${entry.commit ? `<a href="${this.escapeHtml(entry.commitUrl || 'https://github.com/facheliontus/futbol/commits/main')}" target="_blank" rel="noopener noreferrer">#${this.escapeHtml(entry.commit)}</a>` : ''}
-            </div>
-          </div>
-          <p class="update-card-summary">${this.escapeHtml(entry.summary || '')}</p>
-          ${statsLine}
-          ${highlightsHtml}
-          ${filesHtml}
-        </article>
-      `;
-    }).join('');
+    const version = window.APP_VERSION || 'v1';
+    summaryBar.innerHTML = `<div class="updates-stat-chip"><span class="chip-label">SÜRÜM</span><span class="chip-val">${this.escapeHtml(version)}</span></div>`;
+    listContainer.innerHTML = updates.map((entry, index) => `<article class="update-card ${index === 0 ? 'update-card-latest' : ''}"><div class="update-card-header"><div class="update-card-title-row"><span class="update-version-badge">${this.escapeHtml(entry.version || '')}</span><h3 class="update-card-title">${this.escapeHtml(entry.title || 'Yenilik')}</h3></div></div><p class="update-card-summary">${this.escapeHtml(entry.summary || '')}</p><ul class="update-highlights-list">${(entry.highlights || []).slice(0, 3).map(item => `<li>${this.escapeHtml(item)}</li>`).join('')}</ul></article>`).join('');
   }
 }
 
