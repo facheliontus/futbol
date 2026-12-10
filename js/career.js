@@ -1360,10 +1360,12 @@ class CareerManager {
     // ========================================================
     // MAAŞ & PRİM KAZANÇLARI (HAFTALIK MAAŞ SİSTEMİ)
     // ========================================================
-    // Her maç performans primi alınır; tam haftalık maaş ise 2 maçta bir (haftalık periyotta) yatar!
-    const isPayday = isTournament ? false : ((this.currentMatchIndex % 2 === 1) || (this.currentMatchIndex + 1 >= this.matchesPerSeason));
+    // Haftalık maaş iki lig maçına bölünerek her maçta ödenir.
+    const salaryPaid = !isTournament;
     const weeklyWage = this.player.wage || 25000;
-    const baseWage = isPayday ? weeklyWage : 0;
+    const baseWage = salaryPaid
+      ? Math.floor(weeklyWage / 2) + (this.currentMatchIndex % 2 === 0 ? weeklyWage % 2 : 0)
+      : 0;
 
     // Kuşanılan formadan gelen maaş prim çarpanı
     const bonusStats = this.getPlayerBonusStats();
@@ -1397,7 +1399,7 @@ class CareerManager {
       earnings: {
         baseWage,
         weeklyWage,
-        isPayday,
+        salaryPaid,
         goalBonus,
         saveBonus,
         winBonus,

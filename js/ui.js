@@ -692,10 +692,10 @@ class UIManager {
       const e = summary.earnings;
       const elWage = document.getElementById('sum-earn-wage');
       if (elWage) {
-        if (e.isPayday) {
-          elWage.innerHTML = `€${(e.baseWage || 0).toLocaleString('tr-TR')} <span style="font-size:0.75rem; color:#00ff88; font-weight:700;">(Haftalık Bordro )</span>`;
+        if (e.salaryPaid) {
+          elWage.innerHTML = `€${(e.baseWage || 0).toLocaleString('tr-TR')} <span style="font-size:0.75rem; color:#57b8a5; font-weight:700;">(Haftalık maaşın maç başına ödemesi)</span>`;
         } else {
-          elWage.innerHTML = `€0 <span style="font-size:0.75rem; color:#94a3b8; font-weight:700;">(Hafta İçi - Maaş Gününe 1 Maç Kaldı )</span>`;
+          elWage.innerHTML = `€0 <span style="font-size:0.75rem; color:#94a3b8; font-weight:700;">(Turnuva maçında haftalık maaş ödenmez)</span>`;
         }
       }
       const elPerf = document.getElementById('sum-earn-perf');
