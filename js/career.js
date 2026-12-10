@@ -1725,6 +1725,14 @@ class CareerManager {
   // ==========================================================
   // SEZON BİTTİĞİNDE TRANSFER TEKLİFLERİ ÜRET (LİGLERE GÖRE)
   // ==========================================================
+  getClubWeeklyWage(club) {
+    if (!club || !this.player) return 0;
+    const overall = Math.max(60, Math.min(99, Number(this.player.overall) || 60));
+    const tierMultiplier = club.tier === 3 ? 2.5 : (club.tier === 2 ? 1.2 : 0.4);
+    const ovrMultiplier = Math.pow(overall / 60, 3);
+    return Math.round(club.reputation * 1000 * tierMultiplier * ovrMultiplier);
+  }
+
   generateTransferOffers() {
     const avgRating = this.seasonStats.matches > 0 
       ? (this.seasonStats.totalRating / this.seasonStats.matches).toFixed(1)
@@ -1734,7 +1742,11 @@ class CareerManager {
     const offers = [];
 
     // 1. Mevcut Kulüpten Sözleşme Yenileme Teklifi
-    const renewalWage = Math.round(this.player.wage * (avgRating >= 7.5 ? 1.45 : 1.15));
+    const renewalRaise = avgRating >= 7.5 ? 1.45 : 1.15;
+    const renewalWage = Math.max(
+      Math.round(this.player.wage * renewalRaise),
+      Math.round(this.getClubWeeklyWage(currentClub) * (avgRating >= 7.5 ? 1.15 : 1))
+    );
     offers.push({
       club: currentClub,
       type: 'renewal',
@@ -1776,9 +1788,11 @@ class CareerManager {
     const shuffled = targetClubs.sort(() => 0.5 - Math.random()).slice(0, 4);
 
     shuffled.forEach(club => {
-      let offeredWage = Math.round(this.player.wage * (1.3 + Math.random() * 0.5));
-      if (club.tier === 3) offeredWage = Math.max(offeredWage, 220000);
-      else if (club.tier === 2) offeredWage = Math.max(offeredWage, 65000);
+      const performanceRaise = 1.3 + Math.random() * 0.5;
+      const offeredWage = Math.max(
+        Math.round(this.player.wage * performanceRaise),
+        this.getClubWeeklyWage(club)
+      );
 
       offers.push({
         club: club,
@@ -1817,7 +1831,7 @@ class CareerManager {
         minOvrNeeded = club.reputation >= 94 ? 88 : 84;
       }
 
-      let offeredWage = Math.round((club.reputation * 1000) * (club.tier === 3 ? 2.5 : (club.tier === 2 ? 1.2 : 0.4)));
+      const offeredWage = this.getClubWeeklyWage(club);
 
       const isCurrent = (club.id === currentClub.id);
       const isEligible = (ovr >= minOvrNeeded);

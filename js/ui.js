@@ -1025,7 +1025,7 @@ class UIManager {
           <div class="tr-perks">
             <div class="tr-perk-item">
               <span class="tr-perk-label">Haftalık Maaş:</span>
-              <span class="tr-perk-value">€${offer.weeklyWage.toLocaleString()}</span>
+              <span class="tr-perk-value">€${offer.weeklyWage.toLocaleString('tr-TR')}</span>
             </div>
             <div class="tr-perk-item">
               <span class="tr-perk-label">Kulüp Vaadi:</span>
